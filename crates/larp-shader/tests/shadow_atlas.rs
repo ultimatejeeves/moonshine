@@ -1,129 +1,53 @@
-//! Issue #2806: the shadow-mask atlas of the constant-cost local shadows is
-//! written and read as `round(63 sqrt(v)) << 2 | min(class, 3)` by every
-//! program of it, so that the tiled lighting's byte / 255 reads the
-//! visibility. The translated writers' rules store the value above the class,
-//! and no replacement of the atlas keeps the console's `class << 6 | value`.
+//! The constant-cost RT local shadows' atlas and tile classification (from PR #533,
+//! `Nerr/larp-nerr@913e16e`, with PR #1241's paired lanes):
+//! - `2620618869072a85` takes 64 shadowed lights a 16 x 16 tile, not 16;
+//! - the history atlas keeps the console's `class << 6 | round(63 sqrt v)`;
+//! - the light passes' atlas gets `round(63 v) << 2 | class`, read as plain visibility.
 //!
 //! Here, not in `src/`: `emit/by_hash.rs` is among `larp_shader::sources`, and
-//! a test added to it would change the key of every kept translation. The rules
-//! are read from the text of `emit/by_hash/code.rs`, whose table is the
-//! crate's own.
+//! a test added to it would change the key of every kept translation.
 
 use std::path::Path;
 
-/// The words of every rule of `code.rs` whose `fnv` is `fnv`, in table order.
-fn rule_words(fnv: &str) -> Vec<u32> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/emit/by_hash/code.rs");
-    let text = std::fs::read_to_string(path).unwrap();
-    let mut words = Vec::new();
-    for rule in text.split("Code {").skip(1) {
-        if !rule.contains(&format!("fnv: {fnv},")) {
-            continue;
-        }
-        let list = rule.split("words: &[").nth(1).unwrap();
-        // Up to the list's `]`, past the comments (which name registers as `s[36:37]`).
-        for line in list.lines().map(|l| l.split("//").next().unwrap().trim()) {
-            let (line, end) = match line.split_once(']') {
-                Some((line, _)) => (line, true),
-                None => (line, false),
-            };
-            for word in line.split(',').map(str::trim).filter(|w| !w.is_empty()) {
-                let hex = word.trim_start_matches("0x").replace('_', "");
-                words.push(u32::from_str_radix(&hex, 16).unwrap());
-            }
-            if end {
-                break;
-            }
-        }
-    }
-    assert!(!words.is_empty(), "no rule with fnv {fnv}");
-    words
-}
-
-/// `words` in SP3 syntax.
-fn text(words: &[u32]) -> Vec<String> {
-    let mut bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
-    bytes.extend(0xBF81_0000u32.to_le_bytes()); // s_endpgm, so the decoder ends there
-    let insts = larp_shader::gfx10::decode(&bytes).unwrap();
-    insts[..insts.len() - 1]
-        .iter()
-        .map(|i| i.text(false))
-        .collect()
+fn source(path: &str) -> String {
+    std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+        .unwrap_or_else(|e| panic!("{path}: {e}"))
 }
 
 #[test]
-fn translated_writers_keep_the_visibility_in_the_high_bits() {
-    // e6ac855a4cddb16d (ScreenSpaceOnlyCheckerboard) shifts the value it
-    // stores with class 0 and puts the value above the class in the one it
-    // encodes.
-    assert_eq!(
-        text(&rule_words("0x342a_9848_c7dc_1377")),
-        [
-            "s_and_b32 s39, s80, exec_lo",
-            "s_mov_b32 s36, exec_lo",
-            "v_fma_f32 v9, lit(0x427c0000), v9, 0.5",
-            "v_cvt_u32_f32 v5, v9",
-            "v_lshlrev_b32 v5, 2, v5",
-            "v_lshl_or_b32 v6, v6, 2, v7",
-        ]
-    );
-    // The Checkerboard rule merges two `s_and_b32`: the title's words it
-    // replaces decode as s0 = s80 & exec_lo, s36 = exec_lo, s39 = exec_lo & s0,
-    // so s39 (and SCC, s39 != 0) is s80 & exec_lo, what the merged one computes.
-    assert_eq!(
-        text(&[0x8700_7E50, 0xBEA4_037E, 0x8727_007E]),
-        [
-            "s_and_b32 s0, s80, exec_lo",
-            "s_mov_b32 s36, exec_lo",
-            "s_and_b32 s39, exec_lo, s0",
-        ]
-    );
-    // eb9a057a81d18c42 (ScreenSpaceOnlyFullRes) shifts the value it stores
-    // with class 0, with the exec save it drops read from the one it keeps.
-    assert_eq!(
-        text(&rule_words("0x40c3_10aa_bce1_82f4")),
-        [
-            "s_mov_b64 s[36:37], exec",
-            "v_fma_f32 v5, lit(0x427c0000), v5, 0.5",
-            "v_cvt_u32_f32 v5, v5",
-            "v_lshlrev_b32 v5, 2, v5",
-            "s_mov_b64 exec, s[36:37]",
-        ]
-    );
+fn the_classification_takes_64_lights_on_paired_lanes() {
+    let code = source("src/emit/by_hash/code.rs");
+    assert!(code.contains("fnv: 0xb65c_23c4_01d0_60aa"), "64-light rules");
+    let tables = source("src/emit/by_hash.rs");
+    assert!(tables.contains("(12544, 0xb65c_23c4_01d0_60aa, 160)"), "its VGPR count");
+    let whole = source("src/emit/by_hash/whole.rs");
+    assert!(whole.contains("(0x2620_6188_6907_2a85, Rule::LanePairs)"));
+    let plain = source("src/emit/by_hash/plain_copies.rs");
+    assert!(plain.contains("0xe6ac855a4cddb16d") && plain.contains("0xeb9a057a81d18c42"));
 }
 
 #[test]
-fn replacements_keep_the_visibility_in_the_high_bits() {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/replace");
-    if !dir.is_dir() {
-        // vodka-rdna keeps no replacement shader sources (they come from VODKA's release).
-        return;
+fn replacements_give_the_light_passes_a_plain_visibility() {
+    if !Path::new(env!("CARGO_MANIFEST_DIR")).join("../../shaders/replace").is_dir() {
+        return; // vodka-rdna keeps no replacement shader sources.
     }
-    for hash in [
-        "96ccb14ef981fd85",
-        "0e64f14fae060d04",
-        "002e93a6cc2aa355",
-        "07c93bfb77fecebb",
-        "dbdbf36298727135",
-        "b1eb5db361c10621",
-        "c07823591d4c66c0",
-    ] {
-        let text = std::fs::read_to_string(dir.join(format!("{hash}.compute.hlsl"))).unwrap();
-        let code: Vec<&str> = text
+    let code = |hash: &str| -> String {
+        source(&format!("../../shaders/replace/{hash}.compute.hlsl"))
             .lines()
             .filter(|l| !l.trim_start().starts_with("//"))
-            .collect();
-        let stores = code.iter().filter(|l| l.contains("mad(63.0f")).count();
-        let ours = code
-            .iter()
-            .filter(|l| l.contains("mad(63.0f") && l.contains("<< 2u) |"))
-            .count();
-        assert!(
-            stores > 0 && stores == ours,
-            "{hash}: {ours} of {stores} stores ours"
-        );
-        let class_at_6 = code.iter().any(|l| l.contains(">> 6u) & 3u"));
-        assert!(!class_at_6, "{hash} reads the class at bit 6");
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    // The trace passes convert the code they store to the light passes' atlas.
+    for hash in ["002e93a6cc2aa355", "07c93bfb77fecebb", "0e64f14fae060d04", "96ccb14ef981fd85", "dbdbf36298727135"] {
+        let text = code(hash);
+        assert!(text.contains("uint _lqf(uint c)"), "{hash}");
+        assert!(text.matches("_lqf(").count() >= 2, "{hash}: defined and used");
+    }
+    // The two filters store round(63 v) << 2 | class there.
+    for hash in ["b1eb5db361c10621", "c07823591d4c66c0"] {
+        let text = code(hash);
+        assert!(text.contains("saturate(asfloat(") && text.contains("0.5f)) << 2u) | ((3u < "), "{hash}");
     }
 }
 

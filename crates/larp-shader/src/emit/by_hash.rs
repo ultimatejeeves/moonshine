@@ -53,6 +53,19 @@ pub(crate) struct Code {
 /// The table.
 pub(crate) const CODE: &[Code] = include!("by_hash/code.rs");
 
+/// VGPR counts raised for programs whose [`CODE`] entries use registers past the console's
+/// count, by the same key (length and FNV-1a of the code as stored): the count the program is
+/// built with is at least this (`crate::native`). The M0-relative moves index up to it.
+/// - CS_RTConstantCostShadowsTileClassificationNormalCones (2620618869072a85): its 64 light
+///   score slots in v120-v151 and their work registers v152-v156 (see code.rs).
+const VGPRS: &[(usize, u64, u16)] = &[(12544, 0xb65c_23c4_01d0_60aa, 160)];
+
+/// [`VGPRS`] for the program whose code as stored is `code`.
+pub(crate) fn vgprs_at_least(code: &[u8]) -> Option<u16> {
+    let (len, fnv) = (code.len(), code_key(code));
+    VGPRS.iter().find(|e| e.0 == len && e.1 == fnv).map(|e| e.2)
+}
+
 /// The replacement of CS_DefragHeap_ComputeRelocations' scan (0xcc..0x5dc), for the two builds
 /// of the program in [`CODE`]: see the comment of the first.
 const DEFRAG_SCAN: &[u32] = include!("by_hash/defrag_scan.rs");
@@ -483,6 +496,20 @@ pub(super) fn current_lowering() -> Lowering {
 /// Keyed by hash so that no other program reaches the code: CS_ClusterLightsWorldSpace
 /// (d3e5b737ea7cc150), whose APPROXIMATE local-waves form also leaves early-outs out, chose
 /// another form with it and stays as it was.
+/// Image stores of a packed history code, (min(3, k) << 6) | round(63 sqrt v), that a reader
+/// takes for plain visibility: the store writes round(255 v) instead, v = (code & 63)^2 / 63^2
+/// (by offset, per program; the list says which and why).
+const PLAIN_COPIES: &[(u64, &[usize])] = include!("by_hash/plain_copies.rs");
+
+/// Whether the image store at `offset` of the program being emitted is one of [`PLAIN_COPIES`].
+pub(super) fn plain_copy(offset: usize) -> bool {
+    plain_copies_of(current_hash()).is_some_and(|o| o.contains(&offset))
+}
+
+fn plain_copies_of(h: u64) -> Option<&'static [usize]> {
+    PLAIN_COPIES.iter().find(|e| e.0 == h).map(|e| e.1)
+}
+
 pub(super) const STRIPPED_GONE: &[u64] = include!("by_hash/stripped_gone.rs");
 
 /// Programs of [`STRIPPED_GONE`] whose stripped forms also leave out the cautious half of the
@@ -550,8 +577,14 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     let h = hash(&c);
     let mut f = Feed(blake3::Hasher::new());
     // Hash the stored code once for both the replacements and their LDS allocation.
-    let mut any = super::translated_program(&c)
-        .is_ok_and(|p| feed_code(&mut f, p.code.len(), code_key(&p.code)));
+    let program = super::translated_program(&c).ok();
+    let mut any = program.as_ref().is_some_and(|p| feed_code(&mut f, p.code.len(), code_key(&p.code)));
+    // [`VGPRS`], by the code as stored
+    if let Some(n) = program.as_ref().and_then(|p| vgprs_at_least(&p.code)) {
+        f.u64(11);
+        f.u64(u64::from(n));
+        any = true;
+    }
     // [`TABLE`], by the code's key
     let r = rules(&c);
     if r != Rules::default() {
@@ -620,6 +653,12 @@ pub fn rules_for(container: &[u8]) -> [u8; 32] {
     }
     if stripped_gone_of(h) {
         f.u64(6);
+        any = true;
+    }
+    if let Some(offsets) = plain_copies_of(h) {
+        f.u64(12); // (tags 7, 9, 10 and 11 are taken)
+        f.u64(2); // the stored form: 2 = round(63 v) << 2 | class (1 was round(255 v)); retranslates on a change
+        f.list(offsets, |f, &o| f.usize(o));
         any = true;
     }
     // (tag 7)
