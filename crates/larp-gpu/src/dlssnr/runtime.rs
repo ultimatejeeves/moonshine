@@ -91,6 +91,15 @@ pub(crate) fn probe_official_ngx() -> Result<bool, String> {
     };
     let available = map.get_i32(c"DLSSNR.Available");
     let needs_driver = map.get_i32(c"DLSSNR.NeedsUpdatedDriver");
+    // Local diagnostic: what NGX's capability map says about Feature 18.
+    tracing::info!(
+        ?available,
+        ?needs_driver,
+        min_driver_major = ?map.get_i32(c"DLSSNR.MinDriverVersionMajor"),
+        min_driver_minor = ?map.get_i32(c"DLSSNR.MinDriverVersionMinor"),
+        init_result = ?map.get_i32(c"DLSSNR.FeatureInitResult"),
+        "dlssnr: NGX capability for Feature 18"
+    );
     // SAFETY: capability map returned by `ngx.capability`.
     unsafe { (ngx.destroy)(caps) };
     if needs_driver.is_some_and(|v| v != 0) {
