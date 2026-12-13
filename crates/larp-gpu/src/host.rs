@@ -10690,6 +10690,29 @@ impl Host {
         Ok(())
     }
 
+    /// [`Host::run_own`] for a list of the layer's that reads the picture
+    /// the title presents and what the title's lists made for it, on
+    /// either host queue (DLSS 5's, `crate::dlssfg::neural_rendering`).
+    /// The list is no flight, so the cross-queue tracking does not see
+    /// what it reads: the graphics queue goes behind every compute flight
+    /// in the air first, and the list is marked as a send of the layer's,
+    /// so that every compute queue submission from here on goes behind it
+    /// and does not write what it still reads ([`Host::graphics_send`],
+    /// [`Host::sends_signal`]). Under the submission lock, as the layer's
+    /// other sends are.
+    pub(crate) fn run_own_over_picture(
+        &self,
+        list: &ID3D12GraphicsCommandList,
+        fence: &ID3D12Fence,
+        value: u64,
+    ) -> windows::core::Result<()> {
+        let locking = crate::submitzones::within(crate::submitzones::Kind::Lock);
+        let _submitted = self.submitted.lock().unwrap_or_else(|e| e.into_inner());
+        drop(locking);
+        self.graphics_send(crate::queues::SEND_LAYER_PASSES, |_| false);
+        self.run_own(list, fence, value)
+    }
+
     /// Sends `list`, a closed list of ours (the present's copy), as a
     /// flight ([`late`]): not waited for, settled with the
     /// others. The caller keeps the list and does not reset it before the
@@ -14683,7 +14706,7 @@ impl Host {
 
 /// The swap chain formats a presented texture can be copied into: its own
 /// family's.
-fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
+pub(crate) fn swap_format(format: DXGI_FORMAT) -> Option<DXGI_FORMAT> {
     Some(match format.0 {
         27..=32 => DXGI_FORMAT_R8G8B8A8_UNORM,
         87 | 90 | 91 => DXGI_FORMAT_B8G8R8A8_UNORM,
@@ -15519,13 +15542,33 @@ impl Host {
         let read_now = crate::capture::wanted(frame) || crate::capture::listed(frame);
         let laid: Vec<crate::dlssfg::Over> = over.iter().map(|plane| (plane.0, plane.1)).collect();
         let xefg = crate::xefg::presents();
+        // DLSS 5 Neural Rendering: the picture enhanced ahead of frame
+        // generation and the copy below, which read it in the title's place.
+        crate::dlssnr::poll();
+        let enhanced = if read_now || !crate::dlssnr::active() {
+            None
+        } else {
+            crate::dlssfg::neural_rendering(self, &p.swap_chain, shown, size, format)
+        };
         let dlssfg_t0 = std::time::Instant::now();
-        let dlssfg_presented = !xefg && crate::dlssfg::present(self, &p.swap_chain, shown, &laid, size, size, format, read_now);
+        let dlssfg_presented = !xefg
+            && crate::dlssfg::present(
+                self,
+                &p.swap_chain,
+                shown,
+                enhanced.as_ref(),
+                &laid,
+                size,
+                size,
+                format,
+                read_now,
+            );
         note_hitch_us(HITCH_DLSSFG, dlssfg_t0.elapsed().as_micros() as u64);
         if dlssfg_presented {
             p.meter.frame(p.hwnd);
             return Some(false);
         }
+        let picture = enhanced.as_ref().map_or(texture, |enhanced| &enhanced.texture);
         // SAFETY: our swap chain, list and a live source texture.
         unsafe {
             let index = p.swap_chain.GetCurrentBackBufferIndex();
@@ -15576,14 +15619,15 @@ impl Host {
             to(&mut state, D3D12_RESOURCE_STATE_COPY_DEST);
             // Experimental native Frame Warp: runs strictly on the HUDless 3D
             // scene before `planes::record` and `overlay::record` composite the
-            // HUD/UI unwarped on top.
+            // HUD/UI unwarped on top. With DLSS 5 on, it warps DLSS 5's
+            // picture, which rests in COPY_SOURCE like the title's here.
             let sl_warped = crate::dlssfg::take_streamline_warped();
             let direct_warped = if sl_warped.is_none() && !xefg && crate::framewarp::active() {
                 crate::dlssfg::take_for_framewarp().and_then(|fw_in| {
                     let res = crate::framewarp::record_warp(
                         self,
                         list,
-                        texture,
+                        picture,
                         D3D12_RESOURCE_STATE_COPY_SOURCE,
                         size,
                         format,
@@ -15596,8 +15640,11 @@ impl Host {
             } else {
                 None
             };
-            let copy_src = sl_warped.as_ref().or(direct_warped.as_ref()).unwrap_or(texture);
+            let copy_src = sl_warped.as_ref().or(direct_warped.as_ref()).unwrap_or(picture);
             list.CopyResource(&back, copy_src);
+            if let Some(enhanced) = &enhanced {
+                copy.hold(Box::new(enhanced.clone()));
+            }
             if let Some(ref w) = sl_warped {
                 copy.hold(Box::new(w.clone()));
             }
@@ -15605,7 +15652,7 @@ impl Host {
                 copy.hold(Box::new(w.clone()));
             }
             if xefg {
-                if let Some(inputs) = crate::xefg::tag(list, texture, D3D12_RESOURCE_STATE_COPY_SOURCE, [width, height]) {
+                if let Some(inputs) = crate::xefg::tag(list, picture, D3D12_RESOURCE_STATE_COPY_SOURCE, [width, height]) {
                     copy.hold(Box::new(inputs));
                 }
             }

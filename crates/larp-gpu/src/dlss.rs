@@ -585,6 +585,7 @@ impl Map {
 /// The core's functions and what init gave.
 pub(crate) struct Ngx {
     pub(crate) allocate: GetParams,
+    pub(crate) capability: GetParams,
     pub(crate) destroy: DestroyParams,
     pub(crate) create: CreateFeature,
     pub(crate) evaluate: EvaluateFeature,
@@ -602,8 +603,43 @@ unsafe impl Sync for Ngx {}
 
 static NGX: OnceLock<Ngx> = OnceLock::new();
 
+/// NGX's core, once [`prepare`] has made it ready.
 pub(crate) fn ngx() -> Option<&'static Ngx> {
     NGX.get()
+}
+
+/// The folder NGX looks for its models in after the program's own
+/// (`LARP_DLSS_PATH`).
+pub(crate) fn model_folder() -> Option<String> {
+    std::env::var("LARP_DLSS_PATH").ok().filter(|p| !p.trim().is_empty())
+}
+
+/// Every folder [`prepare`] hands NGX to look for models in after the
+/// program's own, in its order, each once: the model folder, DLSS 5 Neural
+/// Rendering's (where NGX finds its runtime to report Feature 18), then any
+/// Reflex 2 latewarp folder. Read once, so whoever checks what NGX may load
+/// (`crate::dlssnr`) sees the same list NGX was given.
+pub(crate) fn search_folders() -> &'static [String] {
+    static FOLDERS: OnceLock<Vec<String>> = OnceLock::new();
+    FOLDERS.get_or_init(|| {
+        let mut folders: Vec<String> = Vec::new();
+        for extra in [
+            model_folder(),
+            nr_folder(),
+            std::env::var("LARP_LATEWARP_PATH").ok(),
+            std::env::var("LARP_STREAMLINE_DIR").ok(),
+            crate::framewarp::latewarp_search_dir(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            let t = extra.trim();
+            if !t.is_empty() && !folders.iter().any(|d| d.eq_ignore_ascii_case(t)) {
+                folders.push(t.to_owned());
+            }
+        }
+        folders
+    })
 }
 
 pub fn rr_available() -> bool {
@@ -625,6 +661,15 @@ pub(crate) fn lock() -> std::sync::MutexGuard<'static, ()> {
 /// A UTF-16 string, terminated.
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(Some(0)).collect()
+}
+
+/// The folder `LARP_DLSS_NR_PATH` names (DLSS 5 Neural Rendering's runtime,
+/// `crate::dlssnr`: the DLL or its folder), if set.
+fn nr_folder() -> Option<String> {
+    let named = std::env::var("LARP_DLSS_NR_PATH").ok().filter(|p| !p.trim().is_empty())?;
+    let path = std::path::Path::new(named.trim());
+    let folder = if path.is_file() { path.parent()? } else { path };
+    Some(folder.to_string_lossy().into_owned())
 }
 
 /// The folders the registry names for NGX's core, in the order NVIDIA's
@@ -803,25 +848,10 @@ pub fn prepare() -> Result<String, String> {
             std::mem::transmute::<usize, ReleaseFeature>(release),
         )
     };
-    // The model's folder (plus any Reflex 2 latewarp folder), searched after the program's own.
-    let model = std::env::var("LARP_DLSS_PATH").ok().filter(|p| !p.trim().is_empty());
-    let mut search_dirs: Vec<String> = Vec::new();
-    if let Some(ref p) = model {
-        search_dirs.push(p.clone());
-    }
-    for extra in [
-        std::env::var("LARP_LATEWARP_PATH").ok(),
-        std::env::var("LARP_STREAMLINE_DIR").ok(),
-        crate::framewarp::latewarp_search_dir(),
-    ]
-    .into_iter()
-    .flatten()
-    {
-        let t = extra.trim();
-        if !t.is_empty() && !search_dirs.iter().any(|d| d.eq_ignore_ascii_case(t)) {
-            search_dirs.push(t.to_owned());
-        }
-    }
+    // The model's folder, searched after the program's own, then DLSS 5
+    // Neural Rendering's and any Reflex 2 latewarp folder.
+    let model = model_folder();
+    let search_dirs = search_folders();
     // Kept for the run: NGX may look in these folders after init returns.
     let paths: &'static [*const u16] = Box::leak(
         search_dirs
@@ -888,6 +918,7 @@ pub fn prepare() -> Result<String, String> {
     let negate_jitter = std::env::var("LARP_DLSS_JITTER").as_deref() == Ok("negate");
     let _ = NGX.set(Ngx {
         allocate,
+        capability: get_capability,
         destroy,
         create,
         evaluate,

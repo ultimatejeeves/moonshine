@@ -437,6 +437,8 @@ fn dlss(hash: &str, image: &larp_loader::LoadedImage) -> Result<bool> {
         for line in larp_hle::dlssfg::prepare() {
             println!("dlss           {line}");
         }
+        // DLSS 5 Neural Rendering: whether the driver's NGX offers it.
+        println!("dlss 5         {}", larp_hle::dlssnr::prepare());
     }
     Ok(hooked && dlss::rr_at_start() && larp_hle::rr::asked())
 }
