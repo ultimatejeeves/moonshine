@@ -1013,6 +1013,15 @@ pub(crate) fn ready(p: &Arc<Pending>) -> Option<&HostPipeline> {
 fn wait_all_graphics() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("LARP_WAIT_PIPELINES").is_some_and(|v| v == "1"))
+        || ASKED_WAIT_ALL.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+static ASKED_WAIT_ALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The settings' choice of whether every draw waits for its pipeline
+/// (`wait_for_shaders`), from the next pipeline asked for.
+pub fn ask_wait_all_graphics(on: bool) {
+    ASKED_WAIT_ALL.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// `LARP_QUAD_VARIANT_WAIT=1` restores synchronous waiting on non-lasting quad

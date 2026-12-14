@@ -247,7 +247,19 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             "2" if s.target == Target::TextureDetail => Some(2.0),
             t => s.choices.iter().find(|c| c.text.eq_ignore_ascii_case(t)).map(|c| c.value),
         },
-        Target::RayReconstruction | Target::ScreenEffect(_) | Target::Hdr | Target::DlssNr(DlssNr::Enabled) => {
+        Target::DlssPreset => {
+            let t = text.trim().to_ascii_uppercase();
+            let number = match t.as_bytes() {
+                [c @ b'A'..=b'O'] => Some(f64::from(c - b'A') + 1.0),
+                _ => t.parse::<u32>().ok().filter(|n| (1..=15).contains(n)).map(f64::from),
+            };
+            number
+        }
+        Target::RayReconstruction
+        | Target::ScreenEffect(_)
+        | Target::Hdr
+        | Target::WaitPipelines
+        | Target::DlssNr(DlssNr::Enabled | DlssNr::HdrBridge) => {
             match text.trim().to_ascii_lowercase().as_str() {
                 "0" | "off" | "false" | "no" => Some(0.0),
                 "1" | "on" | "true" | "yes" => Some(1.0),
@@ -323,6 +335,8 @@ fn ours(target: Target, value: Option<f64>) {
         Target::TrafficDensity => crate::population::set_traffic(value.map(|v| v as f32)),
         Target::DlssNr(nr) => ask_dlss_nr(nr, value),
         Target::PanelScale => larp_gpu::overlay::ask_panel_scale((value.unwrap_or(1.0) * 100.0).round() as u32),
+        Target::DlssPreset => larp_gpu::dlss::ask_preset(value.map(|v| v as u32)),
+        Target::WaitPipelines => larp_gpu::pipeline::ask_wait_all_graphics(value == Some(1.0)),
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
     }
 }
@@ -352,6 +366,14 @@ fn ask_dlss_nr(nr: DlssNr, value: Option<f64>) {
         DlssNr::Mvec => dlssnr::ask_mvec_mode(code(d.mvec_mode as u32)),
         DlssNr::Split => dlssnr::ask_compare_split(amount(d.compare_split)),
         DlssNr::Scale => dlssnr::ask_scale(amount(d.scale)),
+        DlssNr::HdrBridge => dlssnr::ask_hdr_bridge(value.map_or(d.hdr_bridge, |v| v >= 0.5)),
+        DlssNr::HdrBridgeFade => dlssnr::ask_hdr_bridge_fade(match value.map(|v| v as u32) {
+            None => d.hdr_bridge_fade,
+            Some(1) => Some((1.0, 2.0)),
+            Some(2) => Some((1.0, 3.0)),
+            Some(3) => Some((2.0, 4.0)),
+            Some(_) => None,
+        }),
     }
 }
 
@@ -378,6 +400,8 @@ fn ours_status(target: Target) -> String {
         | Target::ScreenEffect(_)
         | Target::DrawScale
         | Target::PanelScale
+        | Target::DlssPreset
+        | Target::WaitPipelines
         | Target::Field { .. }
         | Target::OutputSize { .. } => String::new(),
     }
@@ -794,6 +818,8 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::CrowdDensity
             | Target::TrafficDensity
             | Target::PanelScale
+            | Target::DlssPreset
+            | Target::WaitPipelines
             | Target::DlssNr(_) => None,
         }
     }
@@ -835,6 +861,8 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::CrowdDensity
             | Target::TrafficDensity
             | Target::PanelScale
+            | Target::DlssPreset
+            | Target::WaitPipelines
             | Target::DlssNr(_) => {}
         }
     }
@@ -1611,6 +1639,11 @@ mod tests {
             DlssNr::Mvec => f64::from(d.mvec_mode as u32),
             DlssNr::Split => f64::from(d.compare_split),
             DlssNr::Scale => f64::from(d.scale),
+            DlssNr::HdrBridge => f64::from(u8::from(d.hdr_bridge)),
+            DlssNr::HdrBridgeFade => {
+                assert_eq!(d.hdr_bridge_fade, None);
+                0.0
+            }
         }
     }
 

@@ -219,6 +219,18 @@ pub fn ask_compare_split(v: f64) {
     update_live(|c| c.compare_split = (v as f32).clamp(0.0, 1.0));
 }
 
+/// Whether NR works on a tone mapped copy of an HDR10 picture (`hdr_bridge`,
+/// F10 `dlss_nr_hdr_bridge`).
+pub fn ask_hdr_bridge(on: bool) {
+    update_live(|c| c.hdr_bridge = on);
+}
+
+/// Where NR's change fades out under the bridge, x its paper white
+/// (`hdr_bridge_fade`, F10 `dlss_nr_hdr_fade`); `None`: nowhere.
+pub fn ask_hdr_bridge_fade(fade: Option<(f32, f32)>) {
+    update_live(|c| c.hdr_bridge_fade = fade.filter(|(from, to)| *from >= 0.0 && to > from));
+}
+
 /// The part of the output's size NR runs at (`scale`, F10 `dlss_nr_scale`).
 pub fn ask_scale(v: f64) {
     update_live(|c| c.scale = (v as f32).clamp(0.25, 1.0));

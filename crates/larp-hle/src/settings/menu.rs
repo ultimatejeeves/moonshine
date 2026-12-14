@@ -121,7 +121,9 @@ fn tab_of(def: &larp_game::settings::Setting) -> Tab {
         Target::DlssNr(_) => Tab::Dlss5,
         // The built-in neural rendering, which runs only while ours is off.
         Target::NeuralRendering | Target::NeuralRenderingScale => Tab::Expert,
+        Target::WaitPipelines => Tab::World,
         Target::Upscaler
+        | Target::DlssPreset
         | Target::UpscalerScale
         | Target::Sharpening
         | Target::Sharpener
@@ -180,6 +182,8 @@ const PRESETS: &[Preset] = &[
             ("dlss_nr_blend", "direct"),
             ("dlss_nr_passes", "1x"),
             ("dlss_nr_scale", "0.75"),
+            ("dlss_nr_hdr_bridge", "on"),
+            ("dlss_nr_hdr_fade", "1-2"),
             ("texture_detail", "full"),
             ("draw_scale", "150%"),
         ]),
@@ -202,6 +206,8 @@ const PRESETS: &[Preset] = &[
             ("dlss_nr_blend", "direct"),
             ("dlss_nr_passes", "1x"),
             ("dlss_nr_scale", "0.67"),
+            ("dlss_nr_hdr_bridge", "on"),
+            ("dlss_nr_hdr_fade", "1-2"),
             ("texture_detail", "full"),
             ("draw_scale", "125%"),
         ]),
@@ -251,6 +257,7 @@ const PRESETS: &[Preset] = &[
         about: "A film look on top of what is set: DLSS 5's cinematic style, with depth of field, the vignette and dark edges kept.",
         set: PresetSet::Keys(&[
             ("dlss_nr", "on"),
+            ("dlss_nr_hdr_bridge", "on"),
             ("dlss_nr_style", "cinematic"),
             ("depth_of_field", "on"),
             ("vignette", "on"),

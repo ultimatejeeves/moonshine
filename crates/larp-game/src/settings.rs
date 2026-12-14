@@ -88,6 +88,13 @@ pub enum Target {
     DlssNr(DlssNr),
     /// F9 performance overlay size relative to the monitor's text scale.
     PanelScale,
+    /// The DLSS upscaler's model (`larp_gpu::dlss::ask_preset`): the
+    /// preset's number, 1 for A.
+    DlssPreset,
+    /// Whether a draw waits for a pipeline still being made instead of
+    /// being left out until it is there
+    /// (`larp_gpu::pipeline::ask_wait_all_graphics`): 0 off, 1 on.
+    WaitPipelines,
 }
 
 impl Target {
@@ -116,6 +123,8 @@ impl Target {
             Target::Hdr => Some("off"),
             Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity | Target::PanelScale => Some("100%"),
             Target::DlssNr(nr) => Some(nr.layer_default()),
+            Target::DlssPreset => Some("K"),
+            Target::WaitPipelines => Some("off"),
         }
     }
 
@@ -144,6 +153,8 @@ impl Target {
             | Target::CrowdDensity
             | Target::TrafficDensity
             | Target::PanelScale
+            | Target::DlssPreset
+            | Target::WaitPipelines
             | Target::DlssNr(_) => false,
         }
     }
@@ -191,6 +202,13 @@ pub enum DlssNr {
     /// The part of the output's size it runs at, 0.25 to 1: 1 the output's
     /// own (the full-size path), below it only its change is carried up.
     Scale,
+    /// With an HDR10 picture, whether it works on a tone mapped copy and
+    /// only its change is carried back: 0 off, 1 on.
+    HdrBridge,
+    /// Where its change fades out in the highlights under the bridge, as
+    /// multiples of paper white: 0 nowhere, 1 from 1 to 2, 2 from 1 to 3,
+    /// 3 from 2 to 4.
+    HdrBridgeFade,
 }
 
 impl DlssNr {
@@ -198,7 +216,7 @@ impl DlssNr {
     /// option's choices.
     const fn layer_default(self) -> &'static str {
         match self {
-            DlssNr::Enabled | DlssNr::Split => "off",
+            DlssNr::Enabled | DlssNr::Split | DlssNr::HdrBridge | DlssNr::HdrBridgeFade => "off",
             DlssNr::Preset => "B (fast)",
             DlssNr::Style => "natural",
             DlssNr::Intensity => "1.0",
@@ -587,6 +605,26 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("LARP_SHARPENER"),
     },
     Setting {
+        key: "dlss_preset",
+        page: Page::Picture,
+        label: "DLSS model",
+        about: "The model DLSS upscales with. K: the transformer model, sharpest and most stable. L and M: the newer ones where the DLSS file has them. E: the older, lighter one.",
+        target: Target::DlssPreset,
+        choices: &[c("K", 11.0), c("J", 10.0), c("L", 12.0), c("M", 13.0), c("E", 5.0), c("F", 6.0)],
+        when: When::Start("the upscaler's model is chosen when DLSS starts"),
+        env: Some("LARP_DLSS_PRESET"),
+    },
+    Setting {
+        key: "wait_for_shaders",
+        page: Page::Picture,
+        label: "Wait for new shaders",
+        about: "A draw waits for a shader still being made instead of being left out until it is ready: nothing pops in late, at the cost of a short hitch.",
+        target: Target::WaitPipelines,
+        choices: SWITCH,
+        when: When::Now,
+        env: Some("LARP_WAIT_PIPELINES"),
+    },
+    Setting {
         key: "ray_reconstruction",
         page: Page::Picture,
         label: "Ray Reconstruction",
@@ -762,6 +800,26 @@ pub const SETTINGS: &[Setting] = &[
         about: "DLSS 5 at this part of the output's size, only its change added back: about scale squared of the cost, softer detail. 1.0: full size.",
         target: Target::DlssNr(DlssNr::Scale),
         choices: &[c("1.0", 1.0), c("0.75", 0.75), c("0.67", 0.67), c("0.5", 0.5), c("0.33", 0.33)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "dlss_nr_hdr_bridge",
+        page: Page::Picture,
+        label: "DLSS 5 HDR bridge",
+        about: "With HDR on, DLSS 5 works on a tone mapped copy and only its change is carried back to the HDR picture. Turn it on for an HDR display.",
+        target: Target::DlssNr(DlssNr::HdrBridge),
+        choices: SWITCH,
+        when: When::Now,
+        env: Some("LARP_DLSS_NR_HDR"),
+    },
+    Setting {
+        key: "dlss_nr_hdr_fade",
+        page: Page::Picture,
+        label: "DLSS 5 highlight fade",
+        about: "Under the HDR bridge, DLSS 5's change fades out between these multiples of paper white, so the brightest lights keep their HDR.",
+        target: Target::DlssNr(DlssNr::HdrBridgeFade),
+        choices: &[c("off", 0.0), c("1-2", 1.0), c("1-3", 2.0), c("2-4", 3.0)],
         when: When::Now,
         env: None,
     },
@@ -1254,7 +1312,7 @@ mod tests {
     #[test]
     fn the_dlss5_options_are_live_and_fit_the_menu() {
         let nr: Vec<_> = SETTINGS.iter().filter(|s| matches!(s.target, Target::DlssNr(_))).collect();
-        assert_eq!(nr.len(), 16);
+        assert_eq!(nr.len(), 18);
         for s in nr {
             assert_eq!(s.page, Page::Picture, "{}", s.key);
             assert_eq!(s.when, When::Now, "{}", s.key);

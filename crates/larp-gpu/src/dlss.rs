@@ -782,8 +782,23 @@ fn probe(allocate: GetParams, destroy: DestroyParams) -> Option<Layout> {
     None
 }
 
-/// The preset asked (`LARP_DLSS_PRESET`: a letter or the number), else K.
+/// The preset the settings ask for, 0 none ([`ask_preset`]).
+static ASKED_PRESET: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The settings' choice of the upscaler's model: the preset's number (1 for
+/// A), `None` the layer's own. Read when DLSS is made ready, and
+/// `LARP_DLSS_PRESET` wins over it.
+pub fn ask_preset(preset: Option<u32>) {
+    ASKED_PRESET.store(preset.filter(|p| (1..=15).contains(p)).unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+}
+
+/// The preset asked (`LARP_DLSS_PRESET`: a letter or the number; else the
+/// settings' choice), else K.
 fn preset() -> u32 {
+    let asked = match ASKED_PRESET.load(std::sync::atomic::Ordering::Relaxed) {
+        0 => PRESET_K,
+        n => n,
+    };
     match std::env::var("LARP_DLSS_PRESET") {
         Ok(v) => {
             let v = v.trim();
@@ -791,11 +806,11 @@ fn preset() -> u32 {
                 Ok(n) => n,
                 Err(_) => match v.to_ascii_uppercase().as_bytes() {
                     [c @ b'A'..=b'O'] => u32::from(c - b'A') + 1,
-                    _ => PRESET_K,
+                    _ => asked,
                 },
             }
         }
-        Err(_) => PRESET_K,
+        Err(_) => asked,
     }
 }
 
