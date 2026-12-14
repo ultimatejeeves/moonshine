@@ -212,7 +212,7 @@ fn extra_retention(variant: bool) -> bool {
     // Serialize the sample with the admission count so a slow worker cannot
     // overwrite a newer low-memory decision. PSO creation stays outside.
     static CHECKS: Mutex<RetentionChecks> = Mutex::new(RetentionChecks { paused: false, remaining: 0 });
-    CHECKS.lock().unwrap_or_else(|e| e.into_inner()).allows(floor, avail_memory_headroom)
+    CHECKS.lock().unwrap_or_else(|e| e.into_inner()).allows(floor, bulk_headroom)
 }
 
 // Drawn and unseen pipelines can have different memory floors. Give
@@ -269,7 +269,7 @@ fn preload_allowed_for(tier: u8) -> bool {
     let Some(floor) = preload_floor_for(preload_no_depth_mode(), tier) else {
         return false;
     };
-    let allowed = CHECKS.allows(tier, floor, avail_memory_headroom);
+    let allowed = CHECKS.allows(tier, floor, bulk_headroom);
     if !allowed {
         PRELOAD_RAM_SKIPPED.fetch_add(1, Ordering::Relaxed);
     }
@@ -2212,7 +2212,8 @@ pub(super) fn avail_memory_headroom() -> Option<(u64, u64)> {
     memory_status().map(|m| (m.ull_avail_page_file, m.ull_avail_phys))
 }
 
-/// The bulk compile throttle's sample. `LARP_BULK_COMMIT_CHECK=0` (local test
+/// The sample of the bulk compile throttle and of the preload and retention
+/// floors. `LARP_BULK_COMMIT_CHECK=0` (local test
 /// builds) leaves the commit headroom out and throttles on free physical RAM
 /// alone: with a pagefile that grows on demand (a small initial size and a
 /// large maximum) `ullAvailPageFile` stays near zero while Windows can still
@@ -2222,7 +2223,7 @@ fn bulk_headroom() -> Option<(u64, u64)> {
     let phys_only = *PHYS_ONLY.get_or_init(|| {
         let on = std::env::var_os("LARP_BULK_COMMIT_CHECK").is_some_and(|v| v == "0");
         if on {
-            tracing::info!("host pipeline workers: bulk compile throttles on free physical RAM only (LARP_BULK_COMMIT_CHECK=0)");
+            tracing::info!("host pipeline workers: bulk compile and preloads go by free physical RAM only (LARP_BULK_COMMIT_CHECK=0)");
         }
         on
     });
