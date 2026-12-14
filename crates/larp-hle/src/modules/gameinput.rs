@@ -418,6 +418,35 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     keys
 }
 
+/// VODKA Tube's share of a poll (`crate::tube::pad`), of the pad as the
+/// title would get it (the keyboard's stand-in presses on it): the buttons
+/// that are the phone's page's or the stereo's are not the title's, nor the
+/// left stick and the triggers while the page on the phone has the pad.
+fn tube_input(mut pad: PadState) -> PadState {
+    use crate::tube::button;
+    const _: () = assert!(
+        button::MENU == MENU
+            && button::A == A
+            && button::B == B
+            && button::X == X
+            && button::Y == Y
+            && button::UP == UP
+            && button::DOWN == DOWN
+            && button::LEFT == LEFT
+            && button::RIGHT == RIGHT
+            && button::LEFT_SHOULDER == LEFT_SHOULDER
+            && button::RIGHT_SHOULDER == RIGHT_SHOULDER
+            && button::RIGHT_STICK == RIGHT_STICK
+    );
+    let taken = crate::tube::pad(pad.buttons, (pad.left_x, pad.left_y));
+    pad.buttons &= !taken.buttons;
+    if taken.page {
+        (pad.left_x, pad.left_y) = (0.0, 0.0);
+        (pad.left_trigger, pad.right_trigger) = (0.0, 0.0);
+    }
+    pad
+}
+
 /// Menu inputs held on the host's pads (joined) and keyboard.
 fn menu_held(pad: &PadState, keys: &[KeyState], back: u32) -> u32 {
     use crate::settings as menu;
@@ -1745,6 +1774,8 @@ impl Hub {
             Default::default()
         };
         let (pad, keys) = menu_input(host_pad, perf_key(keys), back);
+        // Typed into a field of the phone's page (VODKA Tube): not the title's.
+        let keys = if crate::tube::typing() { Vec::new() } else { keys };
         let events = self.state().poll(&self.devices, pad, keys);
         stats::polled();
         self.deliver(events);
@@ -1810,7 +1841,7 @@ impl State {
             note_input(LastInput::KeyboardMouse);
         }
         let typed = self.taps.poll(typed, retain_taps, now);
-        self.update(devices, PAD, Some(Value::Pad(with_keys(pad, &typed))), now, &mut events);
+        self.update(devices, PAD, Some(Value::Pad(tube_input(with_keys(pad, &typed)))), now, &mut events);
         self.update(devices, KEYBOARD, Some(Value::Keys(keys)), now, &mut events);
         events
     }

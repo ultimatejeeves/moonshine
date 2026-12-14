@@ -328,16 +328,21 @@ fn execute(shared: &Shared, stream: usize, command: Command, before: ApuResult) 
                     }
                 }
             };
+            if result.error == S_OK {
+                crate::streams::began(crate::streams::Kind::Opus, stream as u32, channels, 48_000);
+            }
         }
         Command::Deactivate => {
             if let Some(d) = decoder.take() {
                 shared.spare.lock().unwrap_or_else(|e| e.into_inner()).push(d);
             }
+            crate::streams::ended(crate::streams::Kind::Opus, stream as u32);
         }
         Command::Reset => {
             if let Some(d) = decoder.as_mut() {
                 d.reset_state();
             }
+            crate::streams::reset(crate::streams::Kind::Opus, stream as u32);
         }
         Command::Notify => {}
         Command::Process(command) => {
@@ -584,7 +589,10 @@ fn process(
     let frames = (decoded - first)
         .min(command.frame_count as usize)
         .min(output_length as usize / (4 * channels));
-    let kept = &pcm[first * channels..(first + frames) * channels];
+    let kept = &mut pcm[first * channels..(first + frames) * channels];
+    // Counted, and silent if it is the title's radio under VODKA Tube's stereo.
+    crate::streams::opus(command.id.stream, packet, kept, channels);
+    let kept = &*kept;
     // SAFETY: `frames` is capped by the output byte length, and the guest
     // buffer can be unaligned.
     let write = |at: usize, value: f32| unsafe {

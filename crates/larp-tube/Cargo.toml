@@ -1,0 +1,19 @@
+[package]
+name = "larp-tube"
+description = "VODKA Tube: what the layer and its browser helper (vodka-tube.exe) share, and the layer's side of it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Memory",
+    "Win32_System_Threading",
+] }
+
+[lints]
+workspace = true

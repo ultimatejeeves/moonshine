@@ -537,6 +537,10 @@ struct Voice {
     ended: bool,
     /// First observation of both inputs empty, while keeping the decoder warm.
     dry_since: Option<Instant>,
+    /// The context's index, and whether `crate::streams` was told it began
+    /// (at its first decoded frame).
+    stream: u32,
+    counted: bool,
     trace: Trace,
 }
 
@@ -554,6 +558,8 @@ impl Voice {
             skip,
             ended: false,
             dry_since: None,
+            stream: 0,
+            counted: false,
             trace: Trace {
                 since: Instant::now(),
                 produced: 0,
@@ -827,7 +833,9 @@ impl Xma {
             Voice::into_buffers,
         );
         let skip = context.field(1, 24, 3) as usize * xma::SUBFRAME_SAMPLES;
-        *voice = Some(Voice::new(buffers, skip));
+        let mut fresh = Voice::new(buffers, skip);
+        fresh.stream = index;
+        *voice = Some(fresh);
         *lock(&slot.ring) = Taken::default();
         drop(voice);
         #[cfg(feature = "diagnostics")]
@@ -849,6 +857,9 @@ impl Xma {
         let Some(voice) = voice else {
             return;
         };
+        if voice.counted {
+            crate::streams::ended(crate::streams::Kind::Xma, index);
+        }
         let t = &voice.trace;
         // TEMPORARY (phone audio): a voice that decoded bad frames or wrote nothing but zeros.
         {
@@ -1210,6 +1221,13 @@ fn decode(context: Context, voice: &mut Voice, tuning: &Tuning) -> bool {
     }
     let skip = (voice.skip * channels).min(pcm.len());
     voice.skip -= skip / channels;
+    // Counted, and silent if it is the title's radio under VODKA Tube's stereo.
+    let index = voice.stream;
+    if !voice.counted {
+        voice.counted = true;
+        crate::streams::began(crate::streams::Kind::Xma, index, channels as u32, context.sample_rate());
+    }
+    crate::streams::xma(index, &mut pcm[skip..], channels);
     voice.pcm.extend(&pcm[skip..]);
     if let Some(skip) = next_skip {
         voice.skip = skip;

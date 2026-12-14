@@ -563,6 +563,10 @@ pub(crate) struct State {
     /// while both are the same they are not noted again
     /// ([`State::targets_used`]). Dropped whenever the targets are set.
     targets_noted: Option<((u64, u64), u32)>,
+    /// The first target the title set last is the phone's screen
+    /// (`crate::phone`): its draws are left out while a picture is held
+    /// there.
+    phone_screen: bool,
     /// The title's primitive topology (the host's may differ).
     topology: u32,
     /// Whether the title set a topology since the last reset.
@@ -3757,6 +3761,7 @@ impl State {
             targets_key,
             depth_state,
             targets_noted,
+            phone_screen,
             topology,
             topology_set,
             host_topology,
@@ -3847,6 +3852,7 @@ impl State {
         *targets_key = 0;
         *depth_state = 0;
         *targets_noted = None;
+        *phone_screen = false;
         *topology = 0;
         *topology_set = false;
         *host_topology = None;
@@ -4119,6 +4125,9 @@ impl State {
     /// and whose first stage stores nothing: it is not recorded (no pixel of
     /// it exists, and its vertices leave nothing behind).
     fn masked_out(&mut self) -> bool {
+        if self.phone_screen && crate::phone::held(1) {
+            return true;
+        }
         if self.quad_mask.is_none() {
             return false;
         }
@@ -4324,6 +4333,10 @@ impl State {
             }
         }
         self.depth_view = next_depth;
+        self.phone_screen = crate::phone::looked_for()
+            && self.target_views.first().is_some_and(|record| {
+                crate::resource::host_resource(record.resource).is_some_and(|texture| crate::phone::bound(record.resource, texture))
+            });
         if self.depth_view.is_some_and(|record| crate::resource::depth_and_unordered(record.resource)) {
             crate::resource::DEPTH_UNORDERED[1].fetch_add(1, Ordering::Relaxed);
         }

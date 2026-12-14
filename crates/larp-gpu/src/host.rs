@@ -9138,7 +9138,9 @@ impl Host {
     /// copies every upload in event order, and takes it back.
     fn object_send(&self, number: u64, coalesce: Option<&mut PreludeSends>) {
         let _zone = larp_tracy::zone!("object_send");
-        let uploads = crate::texevents::take_objects();
+        let mut uploads = crate::texevents::take_objects();
+        // A picture held on the phone's screen (`crate::phone`) goes the same way.
+        uploads.extend(crate::phone::take(self).map(|(host, buffer, footprint)| crate::texevents::ObjectUpload { host, buffer, copies: vec![(0, footprint)] }));
         if uploads.is_empty() {
             return;
         }

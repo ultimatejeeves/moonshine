@@ -393,6 +393,11 @@ pub(crate) fn in_world() -> bool {
     base != 0 && in_play(base)
 }
 
+/// Whether [`seat`] can tell in this run (the build is hooked).
+pub fn seat_known() -> bool {
+    BASE.load(Ordering::Acquire) != 0
+}
+
 /// Where the local player sits (`None` on foot, out of play, or unhooked).
 pub fn seat() -> Seat {
     static LAST: AtomicU8 = AtomicU8::new(0);

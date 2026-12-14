@@ -17,6 +17,7 @@
 
 mod font;
 pub mod perf;
+pub mod picture;
 
 use std::sync::{Mutex, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
@@ -185,9 +186,35 @@ pub(crate) fn hide_top() {
     take_away(Place::Top);
 }
 
-/// Whether a panel is to be drawn.
+/// A note to the player from outside this crate (VODKA Tube's "now
+/// playing"): `panel` in the middle of the top, where the pipelines'
+/// progress stands at a start; whichever is shown last is the one seen.
+pub fn show_note(panel: Panel) {
+    NOTE_LOW.store(false, Ordering::Relaxed);
+    put(Place::Top, panel);
+}
+
+/// The note stands a third of the way down the screen and not at its top.
+static NOTE_LOW: AtomicBool = AtomicBool::new(false);
+/// How far down, as parts in a hundred of the output's height.
+const NOTE_LOW_AT: u32 = 33;
+
+/// [`show_note`], with the note below the top quarter of the screen: for
+/// while the title has a menu of its own along the top (its vehicle menu,
+/// whose strip of items, with a programme's progress under it, ends three tenths of the way down).
+pub fn show_note_low(panel: Panel) {
+    NOTE_LOW.store(true, Ordering::Relaxed);
+    put(Place::Top, panel);
+}
+
+/// Takes the note away.
+pub fn hide_note() {
+    take_away(Place::Top);
+}
+
+/// Whether a panel or a picture ([`picture`]) is to be drawn.
 pub(crate) fn shown() -> bool {
-    SHOWN.load(Ordering::Acquire)
+    SHOWN.load(Ordering::Acquire) || picture::shown()
 }
 
 /// A cell of the grid before scaling: the smoothed glyph (10 x 18) and a
@@ -948,10 +975,16 @@ mod copy {
         height: u32,
     ) -> Option<Vec<ID3D12Resource>> {
         let texel = texel(format)?;
-        let buffers: Vec<ID3D12Resource> = PLACES
-            .iter()
-            .filter(|&&place| SLOTS[place as usize].shown.load(std::sync::atomic::Ordering::Acquire))
-            .filter_map(|&place| record_one(host, list, back, format, texel, width, height, place))
+        // The picture first: the panels are drawn over it.
+        let picture = super::picture::shown().then(|| super::picture::record(list, back, format, width, height)).flatten();
+        let buffers: Vec<ID3D12Resource> = picture
+            .into_iter()
+            .chain(
+                PLACES
+                    .iter()
+                    .filter(|&&place| SLOTS[place as usize].shown.load(std::sync::atomic::Ordering::Acquire))
+                    .filter_map(|&place| record_one(host, list, back, format, texel, width, height, place)),
+            )
             .collect();
         (!buffers.is_empty()).then_some(buffers)
     }
@@ -1015,6 +1048,9 @@ mod copy {
         let (x, y) = match place {
             Place::Middle => ((width - f.Width) / 2, (height - f.Height) / 2),
             Place::Corner => (inset, inset),
+            Place::Top if super::NOTE_LOW.load(std::sync::atomic::Ordering::Relaxed) => {
+                ((width - f.Width) / 2, (height * super::NOTE_LOW_AT / 100).min(height - f.Height))
+            }
             Place::Top => ((width - f.Width) / 2, inset),
         };
         let from = D3D12_TEXTURE_COPY_LOCATION {

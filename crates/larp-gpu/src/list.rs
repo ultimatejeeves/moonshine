@@ -1837,6 +1837,10 @@ extern "system" fn clear_rtv(
     let Some(color) = (unsafe { color.as_ref() }) else {
         return;
     };
+    // The phone's screen while a picture of the layer's is held on it.
+    if crate::phone::holds(texture) {
+        return;
+    }
     let rects = (count > 0 && !rects.is_null()).then(|| {
         // SAFETY: the title passes `count` rectangles, laid out as the host's.
         unsafe { std::slice::from_raw_parts(rects.cast(), count as usize) }

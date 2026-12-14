@@ -834,7 +834,9 @@ fn raw_input(lparam: isize) {
         if mouse.lLastX.saturating_abs().saturating_add(mouse.lLastY.saturating_abs()) >= 4 {
             crate::modules::gameinput::note_input(crate::modules::gameinput::LastInput::KeyboardMouse);
         }
-        if STICK_ROUTED.load(Ordering::Relaxed) {
+        if crate::tube::mouse(mouse.lLastX, mouse.lLastY) {
+            // The pointer on the phone's page (VODKA Tube), not the look.
+        } else if STICK_ROUTED.load(Ordering::Relaxed) {
             STICK_DELTA.add(mouse.lLastX, mouse.lLastY);
         } else {
             // Serialize the pair of writes with the drain in take_delta.
