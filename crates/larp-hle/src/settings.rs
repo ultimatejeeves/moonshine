@@ -32,7 +32,9 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use larp_game::hooks::SettingsManager;
 use larp_game::settings::{BLOCK_SIZE, DlssNr, Kind, SETTINGS, ScreenEffect, Setting, Target, When, size, size_of};
 
-pub(crate) use menu::{BACK_PADS, BackPads, PAD_BACK, SCRIPT_BACK, input_with_pad_ids};
+pub(crate) use menu::{BACK_PADS, BackPads, PAD_BACK, SCRIPT_BACK, input_with_pad_ids, step_option, step_preset};
+#[cfg(test)]
+pub(crate) use menu::preset_names;
 pub use menu::{
     BACK, CONFIRM, DOWN, FIRST_PERSON, LEFT, NEXT_PAGE, PREV_PAGE, RIGHT, TOGGLE, UP, input,
     input_with_keys,
@@ -481,6 +483,7 @@ pub fn prepare_screen_effects(path: &Path) {
 /// if there is none, and says in the log what it changes. Call before the
 /// title runs.
 pub fn load(path: PathBuf) {
+    crate::hotkeys::load(path.parent());
     let text = match read_settings(&path) {
         Ok(Some(text)) => text,
         Ok(None) => {

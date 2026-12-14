@@ -352,20 +352,7 @@ fn act_on_presets(s: &mut State, act: u32) {
         s.menu.page = (s.menu.page + 1) % PAGE_COUNT;
     } else if act & CONFIRM != 0 {
         let preset = &PRESETS[at];
-        let picks = preset_picks(s, preset);
-        let (mut changed, mut later) = (0, 0);
-        for (o, to) in picks {
-            if s.opts[o].wanted == to {
-                continue;
-            }
-            change(s, o, to);
-            if s.opts[o].wanted == to {
-                changed += 1;
-                if matches!(s.opts[o].when(s.live), When::Start(_)) {
-                    later += 1;
-                }
-            }
-        }
+        let (changed, later) = apply_preset(s, preset);
         // A failed save leaves its own note.
         if s.menu.note.is_none() {
             s.menu.note = Some(match (changed, later) {
@@ -385,6 +372,91 @@ fn act_on_presets(s: &mut State, act: u32) {
     } else if at >= *top + VISIBLE {
         *top = at + 1 - VISIBLE;
     }
+}
+
+/// The presets' names, for the tests of what steps through them.
+#[cfg(test)]
+pub(crate) fn preset_names() -> impl Iterator<Item = &'static str> {
+    PRESETS.iter().map(|p| p.name)
+}
+
+/// Sets every option of `preset` that stands at another value; returns how
+/// many were set and how many of those wait for the next start.
+fn apply_preset(s: &mut State, preset: &Preset) -> (usize, usize) {
+    let (mut changed, mut later) = (0, 0);
+    for (o, to) in preset_picks(s, preset) {
+        if s.opts[o].wanted == to {
+            continue;
+        }
+        change(s, o, to);
+        if s.opts[o].wanted == to {
+            changed += 1;
+            if matches!(s.opts[o].when(s.live), When::Start(_)) {
+                later += 1;
+            }
+        }
+    }
+    (changed, later)
+}
+
+/// A key's step of option `key` to the one of `among` (the file's texts)
+/// after the one it stands at, the first if it stands at none of them: saved
+/// and given to the title as a choice in the menu is. Returns the line to
+/// tell the player; `None` before the settings are loaded.
+pub(crate) fn step_option(key: &str, among: &[&str]) -> Option<String> {
+    let mut guard = state();
+    let s = guard.as_mut()?;
+    let o = s.opts.iter().position(|o| o.def.key == key)?;
+    let def = s.opts[o].def;
+    if let (Some(var), Some(_)) = (def.env, &s.opts[o].env) {
+        return Some(format!("{}: fixed by {var} in the environment", def.label));
+    }
+    let now = match s.opts[o].wanted {
+        Some(i) => def.choices[i].text,
+        None => def.target.layer_default().unwrap_or(""),
+    };
+    let from = among.iter().position(|t| *t == now);
+    let (next, to) = (1..=among.len()).find_map(|step| {
+        let text = among[from.map_or(step - 1, |at| (at + step) % among.len())];
+        let i = def.choices.iter().position(|c| c.text == text)?;
+        (!hidden(def, index(Some(i)))).then_some((text, i))
+    })?;
+    s.menu.note = None;
+    change(s, o, Some(to));
+    let said = if s.opts[o].wanted != Some(to) {
+        format!("{}: could not save settings.ini", def.label)
+    } else if matches!(s.opts[o].when(s.live), When::Start(_)) {
+        format!("{}: {next} (at the next start)", def.label)
+    } else {
+        format!("{}: {next}", def.label)
+    };
+    if s.menu.open {
+        show(s);
+    }
+    Some(said)
+}
+
+/// A key's step to the preset of `names` after the one in use, the first
+/// if none of them is. Returns the line to tell the player; `None` before
+/// the settings are loaded.
+pub(crate) fn step_preset(names: &[&str]) -> Option<String> {
+    let mut guard = state();
+    let s = guard.as_mut()?;
+    let presets: Vec<&Preset> = names.iter().filter_map(|n| PRESETS.iter().find(|p| p.name == *n)).collect();
+    let in_use = presets.iter().position(|p| matches!(preset_differs(s, p), (0, of) if of > 0));
+    let preset = presets.get(in_use.map_or(0, |at| (at + 1) % presets.len()))?;
+    s.menu.note = None;
+    let (changed, later) = apply_preset(s, preset);
+    let said = match (&s.menu.note, changed, later) {
+        (Some(failed), ..) => failed.clone(),
+        (None, 0, _) => format!("Preset: {} (already set)", preset.name),
+        (None, _, 0) => format!("Preset: {}", preset.name),
+        (None, _, l) => format!("Preset: {} ({l} options at the next start)", preset.name),
+    };
+    if s.menu.open {
+        show(s);
+    }
+    Some(said)
 }
 
 fn show_presets(s: &State) {
@@ -1296,7 +1368,7 @@ fn show_controls(s: &State) {
     } else if let Some(ControlRow::Bind(i)) = list.get(at).copied() {
         format!("Default: {}. Applies immediately and saves to bindings.ini.", mnk::CONTROLS[i].default_text)
     } else {
-        "Applies immediately and saves to bindings.ini. Hotkeys: F5 on-foot, F6 cursor, F8 auto-center, [/] sens.".to_owned()
+        "Applies immediately and saves to bindings.ini. F5 on-foot, F6 cursor, F8 auto-center, [/] sens. F1 shows every key.".to_owned()
     };
     let mut effect = wrap(&effect_text, (COLUMNS - 2) as usize);
     effect.resize(EFFECT_ROWS, String::new());

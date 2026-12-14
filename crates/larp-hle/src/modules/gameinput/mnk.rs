@@ -707,7 +707,7 @@ impl FlightControls {
     }
 }
 
-fn key(name: &str) -> Option<u8> {
+pub(crate) fn key(name: &str) -> Option<u8> {
     let name = name.trim().to_ascii_uppercase();
     if name.len() == 1 && name.as_bytes()[0].is_ascii_alphanumeric() {
         return Some(name.as_bytes()[0]);
@@ -2924,17 +2924,11 @@ pub(crate) fn window_message(hwnd: *mut std::ffi::c_void, message: u32, wparam: 
                         let next = crate::vehicle::cycle_auto_center();
                         let _ = set_vehicle_auto_center_mode(next);
                     }
-                    // Only once DLSS 5 is loaded, so F11 stays free for
-                    // controls.ini otherwise: F11 turns it on or off,
-                    // Ctrl+F11 the side-by-side comparison.
-                    0x7A /* VK_F11 */ if crate::dlssnr::ready() => {
-                        // SAFETY: plain Win32 call.
-                        if unsafe { GetAsyncKeyState(0x11 /* VK_CONTROL */) } < 0 {
-                            crate::dlssnr::cycle_split();
-                        } else {
-                            crate::dlssnr::toggle();
-                        }
-                    }
+                    // The layer's one-press keys (`crate::hotkeys`): the key
+                    // card, DLSS 5 (only once it is loaded, so its keys stay
+                    // free for controls.ini otherwise), frame generation,
+                    // the upscaler's mode and the presets.
+                    vk if vk < 256 && crate::hotkeys::key_down(vk as u8) => {}
                     0xDB | 0xDD if crate::mouselook::captured() => {
                         let factor = if wparam == 0xDB { 1.0 / 1.15 } else { 1.15 };
                         match step_aim_sensitivity(factor) {
