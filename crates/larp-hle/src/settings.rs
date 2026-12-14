@@ -1353,14 +1353,8 @@ mod tests {
             assert!(input(action, true));
             input(0, false);
         };
-        let row = SETTINGS.iter()
-            .filter(|s| s.page == larp_game::settings::Page::Picture && !s.at_launch() && !s.ini_only())
-            .position(|s| s.target == Target::PanelScale)
-            .unwrap();
         press(TOGGLE);
-        for _ in 0..row {
-            press(DOWN);
-        }
+        menu::go_to(state().as_mut().unwrap(), "panel_scale");
         if case == "50" {
             // An invalid override leaves the saved choice editable.
             assert_eq!(panel_scale(), 75);
@@ -1576,6 +1570,7 @@ mod tests {
             input(0, false);
         };
         press(TOGGLE);
+        menu::go_to(state().as_mut().unwrap(), "ray_reconstruction");
         press(CONFIRM);
         press(RIGHT);
         press(CONFIRM);

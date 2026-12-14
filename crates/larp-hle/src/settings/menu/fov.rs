@@ -223,6 +223,7 @@ mod tests {
         };
         ours(def.target, s.opts[0].written());
         assert_eq!(first_person_fov(), Some(91.0));
+        super::super::go_to(&mut s, "first_person_fov");
         show(&mut s);
         #[cfg(windows)]
         {
