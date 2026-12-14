@@ -2012,7 +2012,7 @@ fn next(worker: usize, steady: usize) -> Option<Arc<Pending>> {
             return None;
         }
         let bulk = bulk_building();
-        if bulk && queue.pause_for_memory(worker, avail_memory_headroom) {
+        if bulk && queue.pause_for_memory(worker, bulk_headroom) {
             queue.done(worker);
             // Hand the wake to another eligible worker before parking. Worker
             // zero always drains, even if this was the only job enqueued.
@@ -2210,6 +2210,23 @@ fn worker_count() -> (usize, usize) {
 /// Managed pagefile while virtual commit still looks healthy (#239).
 pub(super) fn avail_memory_headroom() -> Option<(u64, u64)> {
     memory_status().map(|m| (m.ull_avail_page_file, m.ull_avail_phys))
+}
+
+/// The bulk compile throttle's sample. `LARP_BULK_COMMIT_CHECK=0` (local test
+/// builds) leaves the commit headroom out and throttles on free physical RAM
+/// alone: with a pagefile that grows on demand (a small initial size and a
+/// large maximum) `ullAvailPageFile` stays near zero while Windows can still
+/// commit tens of GiB, and the startup replay crawled at one worker.
+fn bulk_headroom() -> Option<(u64, u64)> {
+    static PHYS_ONLY: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let phys_only = *PHYS_ONLY.get_or_init(|| {
+        let on = std::env::var_os("LARP_BULK_COMMIT_CHECK").is_some_and(|v| v == "0");
+        if on {
+            tracing::info!("host pipeline workers: bulk compile throttles on free physical RAM only (LARP_BULK_COMMIT_CHECK=0)");
+        }
+        on
+    });
+    avail_memory_headroom().map(|(commit, phys)| if phys_only { (u64::MAX, phys) } else { (commit, phys) })
 }
 
 const CRITICAL_BYTES: u64 = 1 << 30;
