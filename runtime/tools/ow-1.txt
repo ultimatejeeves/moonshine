@@ -1,0 +1,33 @@
+# Run 1: get from the idle screen into the save. A every 12 s while the title is not yet
+# taking input or is in its front screens; nothing after 300 s.
+40s press A
+52s press A
+64s press A
+76s press A
+88s press A
+100s press A
+112s press A
+124s press A
+136s press A
+148s press A
+160s press A
+172s press A
+184s press A
+196s press A
+208s press A
+220s press A
+232s press A
+244s press A
+256s press A
+268s press A
+280s press A
+292s press A
+# The world, if it is up by then: look around, then walk.
+420s stick r 0.6 0
+432s stick r 0 0
+440s stick l 0 1
+450s stick l 0 0
+455s stick r -0.6 0
+467s stick r 0 0
+475s stick l 0 1
+487s stick l 0 0

@@ -1,0 +1,9 @@
+# From the account screen into the baseline manual save (open world).
+# The title takes input from about 28 s; A passes the account screen and any prompt after it.
+40s press A
+52s press A
+64s press A
+76s press A
+# A camera nudge leaves the idle camera (letterboxed, changing angles) for the fixed one behind the player.
+108s stick r 0.5 0
+109s stick r 0 0
