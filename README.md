@@ -1,3 +1,65 @@
+# Moonshine
+
+Moonshine is an edition of [VODKA](https://github.com/skuza-oss/vodka), the Xbox Series compatibility layer by **skuza**. VODKA's work is making the game run fast and stable on a PC. Moonshine keeps all of that, takes VODKA's performance work as it lands, and spends its own effort on two things: **how the game looks** and **how it feels to set up and play**.
+
+The current build is based on VODKA v0.7.3. File names (`vodka.exe`, `vodka-launcher.exe`) and `LARP_*` variables keep their VODKA names.
+
+## What Moonshine adds
+
+### A launcher you can hand to someone else
+
+- **Guided first run.** A new player needs the game's folder and this folder, nothing more. Setup finds the game on the PC, checks the PC, suggests a look for the graphics card, downloads the files that look needs and prepares the shaders.
+- **One choice sets everything.** The home screen is a row of preset cards, a row of feature switches (DLSS 5, Ray Reconstruction, HDR, YouTube) and one Play button that says what it will start.
+- **Presets matched to the card.** Setup suggests one from the card's model and memory; any preset shown can still be picked.
+
+  | Preset | What it is | Suggested for |
+  | --- | --- | --- |
+  | Performance | Series S profile, DLSS or FSR performance, lighter textures and density | cards under 8 GB |
+  | Balanced | Series S profile, quality upscaling, 2x frame generation | 8 to 16 GB cards (RTX 4070 Ti class) |
+  | High | Series X detail, quality upscaling, 2x frame generation | 20 GB and larger cards without DLSS 5 |
+  | Quality | Series X at native resolution, longer draw distance | never suggested; a step up by choice |
+  | High fidelity | DLSS 5 on its fast model, Ray Reconstruction, 2x frame generation | 16 GB RTX 50 cards |
+  | Ultimate | DLSS 5 on its main model at full strength, 4x frame generation, longest draw distance | 24 GB and larger RTX 50 cards |
+
+  The two DLSS 5 presets are shown on RTX 50 cards only, where DLSS 5 runs. The suggestions for cards other than the RTX 5090 are estimates and have not been measured on those cards.
+- **Starts at your display's size.** A new setup uses the main display's own resolution when it is below 4K, instead of a fixed 1080p or 4K; the Resolution list marks that size.
+- **Its own look, and self-contained.** The Moonshine theme (night sky and moonlight) in the launcher and the in-game panels. Settings, saves and caches stay in the extracted folder. Moonshine does not update itself.
+
+### Visuals
+
+- **DLSS 5 Neural Rendering with every control.** Model, style, intensity, local tone and structure, skin structure, passes, blend, render scale and split compare, in the game's menu, with a DLSS 5 switch and presets in the launcher. The HDR bridge and its highlight fade are ordinary options, so DLSS 5 works with HDR10 output without editing a file. [Details below](#dlss-5-neural-rendering-experimental).
+- **Up to 4x DLSS frame generation** alongside DLSS 5 and Ray Reconstruction. It looks best from a healthy real frame rate: where fast ground near the camera or headlight light on the road smears, raise the real frame rate with a lighter upscaler mode, or step down from 4x to 3x.
+- **Shadow fixes.** Blocky tiled shadows on NVIDIA cards are fixed with ports of open VODKA pull requests.
+- **Less foliage pop-in while driving.** On a PC whose page file grows on demand, the memory check could keep shader pipelines the game had already drawn from being loaded ahead of time, so leaves appeared late. **Memory check while compiling shaders** in the launcher turns that check off.
+- **Looks in one step.** `Look: cinematic` and `Look: clean` change the style and screen effects on top of whatever is set, and `Original look` returns the game to how it was made to look.
+- **DLSS model choice** (`dlss_preset`) and **Wait for new shaders** (`wait_for_shaders`: objects wait for their shader instead of being skipped until it is ready) as ordinary options.
+
+### In the game
+
+- **`F10` menu in nine tabs:** Presets, Display, Upscale, DLSS 5, World, Camera, Game, Expert and Controls. The Presets tab applies a whole setup at once, including the title's own detail levels.
+- **Hotkeys for the things you compare while playing:**
+
+  | Key | Does |
+  | --- | --- |
+  | `F1` | key card |
+  | `F11` · `Ctrl+F11` · `Shift+F11` | DLSS 5 on or off · side-by-side compare · next look |
+  | `F12` · `Shift+F12` · `Ctrl+F12` | frame generation step · upscaler mode step · preset step |
+
+  Rebind them in `hotkeys.ini` beside `settings.ini` (`action = Ctrl+K`, or `none`).
+- **YouTube in the game.** With [VODKA Tube](https://github.com/ultimatejeeves/vodka-tube), YouTube and YouTube Music play as the car stereo and on the in-game phone, from a browser of your own: `F2` stereo, `F3` phone screen, `F4` the browser window. It needs `vodka-tube.exe` beside `vodka.exe`, which is not in the Moonshine package.
+
+## Getting Moonshine
+
+Download `vodka-win64.zip` and `SHA256SUMS.txt` from this repository's Releases page, check the hash with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`, extract the ZIP to a folder of its own and start `vodka-launcher.exe`. There is no installer and no automatic update: a newer build is a newer ZIP.
+
+## Built on VODKA
+
+Moonshine is a GPL-3.0 fork. The compatibility layer, its performance work and most of what is described below are VODKA's, by skuza and its contributors; see `LICENSE`, `licenses` and the credits at the end. Problems with a Moonshine build belong with Moonshine, not on VODKA's tracker.
+
+Everything below is VODKA's own README. It applies to Moonshine too, except where the sections above say otherwise (no installer, no self-update, settings beside the executable).
+
+---
+
 # VODKA
 
 **[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
