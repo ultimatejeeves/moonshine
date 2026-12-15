@@ -101,6 +101,8 @@ const TABS: [(Tab, &str, &str); 9] = [
 const PAGE_COUNT: usize = TABS.len();
 const PRESETS_PAGE: usize = 0;
 #[cfg(test)]
+const WORLD_PAGE: usize = 4;
+#[cfg(test)]
 const GAME_PAGE: usize = 6;
 #[cfg(test)]
 const EXPERT_PAGE: usize = 7;
@@ -121,7 +123,7 @@ fn tab_of(def: &larp_game::settings::Setting) -> Tab {
         Target::DlssNr(_) => Tab::Dlss5,
         // The built-in neural rendering, which runs only while ours is off.
         Target::NeuralRendering | Target::NeuralRenderingScale => Tab::Expert,
-        Target::WaitPipelines => Tab::World,
+        Target::WaitPipelines | Target::RainFix => Tab::World,
         Target::Upscaler
         | Target::DlssPreset
         | Target::UpscalerScale
@@ -131,7 +133,8 @@ fn tab_of(def: &larp_game::settings::Setting) -> Tab {
         | Target::FrameGeneration
         | Target::FrameGenerator
         | Target::Reflex
-        | Target::FrameWarp => Tab::Upscale,
+        | Target::FrameWarp
+        | Target::FrameWarpReach => Tab::Upscale,
         Target::TextureDetail | Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity => Tab::World,
         Target::FirstPerson | Target::FirstPersonFov | Target::ScreenEffect(_) => Tab::Camera,
         Target::DisplayMode | Target::Hdr | Target::PanelScale | Target::OutputSize { .. } => Tab::Display,
@@ -1941,6 +1944,29 @@ mod tests {
         }
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn rain_fix_changes_live_and_reset_restores_the_launcher_default() {
+        let mut s = open_menu();
+        s.path = std::env::temp_dir().join(format!("larp-rain-menu-{}.ini", std::process::id()));
+        let contents = "[picture]\nrain_fix = default\n; keep\n";
+        std::fs::write(&s.path, contents).unwrap();
+        s.file = file::File::parse(contents);
+        s.opts = crate::settings::options(&s.path, &s.file);
+        let i = s.opts.iter().position(|o| o.def.target == Target::RainFix).unwrap();
+        assert!(on_page(&s, WORLD_PAGE).contains(&i));
+        assert_eq!(s.opts[i].when(false), When::Now);
+        assert_eq!(s.opts[i].written(), None);
+        for (pick, expected) in [(Some(1), Some(true)), (Some(0), Some(false)), (None, None)] {
+            change(&mut s, i, pick);
+            assert_eq!(crate::settings::rain_fix(), expected);
+            let saved = std::fs::read_to_string(&s.path).unwrap();
+            assert!(saved.contains("; keep"));
+            let reread = crate::settings::options(&s.path, &file::File::parse(&saved));
+            assert_eq!(reread[i].running, pick);
+        }
+        std::fs::remove_file(s.path).unwrap();
     }
 
     #[test]

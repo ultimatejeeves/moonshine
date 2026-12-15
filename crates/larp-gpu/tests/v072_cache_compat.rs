@@ -1,4 +1,7 @@
-//! Release guard for v0.7.2 (eeb86ae). Run after building larp with the release DXC.
+//! Release guard for v0.7.2 (eeb86ae). In Moonshine the translator, rule and
+//! replacement pins are those of its own v0.7.3 base (pre-0.7.5-polish): a
+//! change here means every shader is prepared again.
+//! Run after building larp with the release DXC.
 //! Set VODKA_SHADER_REPLACE_DIR to check a staged package instead of the build tree.
 //! Before building, use `-- --skip shipped_replacements` to check just the source invariants.
 //! A new executable still changes the manifest identity. These checks guard the
@@ -99,7 +102,7 @@ fn translation_inputs() {
     pin(
         "translator",
         larp_shader::sources().iter().copied().chain([SHADER]),
-        "aba1603635fa847a1d9eab5da26648e0e869f393133aea6599a73d11b53b8bba",
+        "a87578b676d102237f576d8443313febbb4264d9e9224cf1b935c4200eff449b",
     );
     // Per-program rules are deliberately excluded from sources().
     let src = repo().join("crates/larp-shader/src/emit");
@@ -115,7 +118,7 @@ fn translation_inputs() {
     pin(
         "per-program rules",
         rules,
-        "898772a691410a2ce5cb5b6f1a71c9db34112bf012cab12c413baccec665b071",
+        "6ee508063b5c92caaf2b5d56cbbce8bfeb216737371bff3640b397475e3fae93",
     );
 }
 
@@ -220,7 +223,7 @@ fn replacement_inputs() {
             section(build, "fn compile(", "fn stage_replacements(").to_owned(),
             section(build, "fn replacements()", "compile_pending(jobs,").to_owned(),
         ]),
-        "051bc2259ba6bf6cc606f3bbad8df2905b516d62534e83bbc5e7d14d047ce944",
+        "ed4af413edfb5a8b8ba42d937b802ea055890aaa60645a59d23f76b23f1efe67",
     );
 }
 
@@ -264,6 +267,7 @@ fn sha256(dir: &Path, names: &[String]) -> Vec<String> {
 }
 
 #[test]
+#[ignore = "stock v0.7.2 pack; Moonshine ships its own, checked by the launcher's SHADER_PACK_SHA256"]
 fn shipped_replacements() {
     let package = std::env::var_os("VODKA_SHADER_REPLACE_DIR");
     let dir = package

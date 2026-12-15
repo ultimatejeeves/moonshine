@@ -21,6 +21,7 @@ interface Selection {
   int8: boolean
   unlocker: boolean
   nr?: string
+  frameWarp?: string
 }
 
 export function runtimePlan(packages: Package[], gpu: Hardware | undefined, selected: Selection, agility = true) {
@@ -40,6 +41,7 @@ export function runtimePlan(packages: Package[], gpu: Hardware | undefined, sele
   }
   // This edition's DLSS 5 reads the NVIDIA-signed file from the dlss folder, whatever the upscaler.
   if (rtx && selected.nr === 'on') wanted.add('dlss-nr')
+  if (rtx && selected.frameWarp === 'on') wanted.add('dlss-latewarp')
   if (!['default', 'off'].includes(selected.generation)) {
     wanted.add(fg)
     if (fg === 'dlss') {
