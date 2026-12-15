@@ -122,6 +122,9 @@ mod app {
         shown: bool,
         /// The browser's major version, for the phone's user agent.
         major: u32,
+        /// How loud the stereo is set, 0 to 100, once the layer has said:
+        /// each new page is told at its start (`page`), before it plays.
+        volume: Option<u32>,
     }
 
     thread_local! {
@@ -360,7 +363,17 @@ mod app {
                 "start" => self.eval(&format!("window.__vt ? __vt.start({}) : 'no page script'", ms()), true),
                 "pause" => self.eval(&format!("window.__vt ? __vt.pause({}) : 'no page script'", ms()), false),
                 "toggle" => self.eval(&format!("window.__vt ? __vt.toggle({}) : 'no page script'", ms()), false),
-                "volume" => self.eval(&format!("window.__vt ? __vt.volume({}) : 'no page script'", f64::from(ms().min(100)) / 100.0), false),
+                "volume" => {
+                    let level = ms().min(100);
+                    self.volume = Some(level);
+                    self.eval(&format!("window.__vt ? __vt.volume({}) : 'no page script'", f64::from(level) / 100.0), false);
+                }
+                // A new page's script has started: as loud as the last.
+                "page" => {
+                    if let Some(level) = self.volume {
+                        self.eval(&format!("window.__vt ? __vt.volume({}) : 'no page script'", f64::from(level) / 100.0), false);
+                    }
+                }
                 "blur" => self.eval("window.__vt ? __vt.blur() : 'no page script'", false),
                 "next" => self.eval("window.__vt ? __vt.next() : 'no page script'", true),
                 "prev" => self.eval("window.__vt ? __vt.prev() : 'no page script'", true),
@@ -613,10 +626,10 @@ mod app {
         let mut token = Default::default();
         // SAFETY: as above; the handlers run on this thread.
         unsafe {
-            // What the page script tells: a `state` line (an object), or a
-            // key of its keyboard (a string: `text <c>` or `key <name>`,
-            // typed into the page as those commands do; nothing else is taken
-            // from a page).
+            // What the page script tells: a `state` line (an object), a key
+            // of its keyboard (a string: `text <c>` or `key <name>`, typed
+            // into the page as those commands do), or that it has started in
+            // a new page (`page`); nothing else is taken from a page.
             let keys = tx.clone();
             webview.add_WebMessageReceived(
                 &WebMessageReceivedEventHandler::create(Box::new(move |_webview, args| {
@@ -624,7 +637,7 @@ mod app {
                         let mut message = PWSTR::null();
                         if args.TryGetWebMessageAsString(&mut message).is_ok() {
                             let line = CoTaskMemPWSTR::from(message).to_string();
-                            if (line.starts_with("text ") || line.starts_with("key ")) && line.len() <= 40 && !line.contains(['\r', '\n']) {
+                            if (line == "page" || line.starts_with("text ") || line.starts_with("key ")) && line.len() <= 40 && !line.contains(['\r', '\n']) {
                                 let _ = keys.send(line);
                                 let _ = PostThreadMessageW(thread, WM_COMMANDS, WPARAM(0), LPARAM(0));
                             }
@@ -677,7 +690,7 @@ mod app {
         }
 
         let shared: &'static Shared = Box::leak(Box::new(Shared::create(&options.name)?));
-        let mut app = App { hwnd, controller, webview, shared, size: options.size, shown: false, major };
+        let mut app = App { hwnd, controller, webview, shared, size: options.size, shown: false, major, volume: None };
         if options.show {
             app.show();
         } else {

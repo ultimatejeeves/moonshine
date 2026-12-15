@@ -489,6 +489,9 @@
       post(s);
     }
   };
+  // A new page: the helper says how loud the stereo is set, before anything
+  // here plays.
+  post('page');
   setInterval(tell, 400);
   // A field taking or losing the focus is told at once: the keys change hands.
   document.addEventListener('focusin', () => setTimeout(tell, 0), true);
