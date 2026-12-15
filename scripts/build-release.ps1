@@ -126,6 +126,24 @@ function Assert-BuildId([string]$Name, [byte[]]$Bytes, [string]$Expected) {
     }
 }
 
+# Cargo's home folder: rustc writes the paths of the crates in it into the programs' panic messages,
+# and with them the Windows user name of whoever built the release.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $HOME '.cargo' }
+
+# The flags in Cargo's own encoding, which keeps a path with a space in it whole.
+function Get-RustFlags([string[]]$Flags) {
+    (@($Flags) + "--remap-path-prefix=$cargoHome=cargo" | Where-Object { $_ }) -join [char]0x1f
+}
+
+function Assert-NoHomePath([string]$Name, [byte[]]$Bytes) {
+    $text = [Text.Encoding]::GetEncoding(28591).GetString($Bytes)
+    foreach ($path in $cargoHome, $cargoHome.Replace('\', '/')) {
+        if ($text.IndexOf($path, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            throw "$Name holds the path '$path' of the PC it was built on. Refusing to package it."
+        }
+    }
+}
+
 # Read only the launcher's [package] or [[package]] table, never a dependency's version.
 function Get-LauncherVersion([string]$Path) {
     $packages = @((Get-Content -LiteralPath $Path -Raw) -csplit '(?m)^(?=\[)' |
@@ -281,8 +299,8 @@ if ($SkipBuild) {
     # vodka.exe: fat LTO and one codegen unit, as the published builds are.
     Invoke-Build $repo @{
         DXC = $dxc
-        RUSTFLAGS = '-C target-cpu=x86-64-v3'
-        CARGO_ENCODED_RUSTFLAGS = $null
+        RUSTFLAGS = $null
+        CARGO_ENCODED_RUSTFLAGS = Get-RustFlags '-Ctarget-cpu=x86-64-v3'
         CARGO_TARGET_DIR = $TargetDir
         CARGO_PROFILE_RELEASE_LTO = 'fat'
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
@@ -293,8 +311,8 @@ if ($SkipBuild) {
     if ($zen5Exe) {
         Invoke-Build $repo @{
             DXC = $dxc
-            RUSTFLAGS = '-C target-cpu=znver5'
-            CARGO_ENCODED_RUSTFLAGS = $null
+            RUSTFLAGS = $null
+            CARGO_ENCODED_RUSTFLAGS = Get-RustFlags '-Ctarget-cpu=znver5'
             CARGO_TARGET_DIR = $zen5TargetDir
             CARGO_PROFILE_RELEASE_LTO = 'fat'
             CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
@@ -305,7 +323,7 @@ if ($SkipBuild) {
     # Embed the web UI built above.
     Invoke-Build (Join-Path $launcherDir 'src-tauri') @{
         RUSTFLAGS = $null
-        CARGO_ENCODED_RUSTFLAGS = $null
+        CARGO_ENCODED_RUSTFLAGS = Get-RustFlags
         CARGO_TARGET_DIR = $launcherTargetDir
         VODKA_BUILD_ID = $buildId
     } { cargo build --release --locked }
@@ -314,6 +332,9 @@ if ($SkipBuild) {
 Assert-BuildId 'vodka.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
 Assert-BuildId 'vodka-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
 if ($zen5Exe) { Assert-BuildId 'vodka-znver5.exe' ([IO.File]::ReadAllBytes($zen5Exe)) $buildId }
+Assert-NoHomePath 'vodka.exe' ([IO.File]::ReadAllBytes($exe))
+Assert-NoHomePath 'vodka-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe))
+if ($zen5Exe) { Assert-NoHomePath 'vodka-znver5.exe' ([IO.File]::ReadAllBytes($zen5Exe)) }
 
 # build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
 $shaderSource = Join-Path $repo 'shaders\replace'

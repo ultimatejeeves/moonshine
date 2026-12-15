@@ -7,7 +7,7 @@ Thank you for trying it. So far Moonshine has been run on one PC (Ryzen 7 9800X3
 - Windows 11 and your own copy of the Xbox Series title, build 1.0.2.1. Moonshine contains no game files and cannot help you find them.
 - Extract the ZIP to **a new folder of its own**, not over VODKA or an older Moonshine. Settings, saves and caches stay in that folder.
 - **If you have saves you care about, copy them somewhere safe first.**
-- Check the ZIP against `SHA256SUMS.txt`: `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`.
+- Check the ZIP against `SHA256SUMS.txt`: run `Get-FileHash -Algorithm SHA256` on it and compare.
 - The programs are not signed, so Windows may warn about an unknown publisher.
 
 ## What to try
