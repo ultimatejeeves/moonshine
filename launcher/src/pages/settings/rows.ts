@@ -102,7 +102,7 @@ function gameRows(): string {
         </div>
         <div class="setting-control-cell">
           ${state.boot?.platform?.updateMode === 'manual'
-            ? `<button type="button" class="btn sm" data-action="open-link" data-link="releases">${icons.download}${tx('Open releases')}</button>`
+            ? `<bdi dir="ltr" class="setting-value">v${esc(state.boot.appVersion)}</bdi>`
             : `<button type="button" class="btn sm" data-action="previous-versions">
             ${icons.revert}<span>${tx('Other versions')}</span>
           </button>`}

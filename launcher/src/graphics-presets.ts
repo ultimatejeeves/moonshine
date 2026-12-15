@@ -1,9 +1,10 @@
 import { advancedEngineFields, graphicsTabFields, postfxFields, upscalingTabFields, worldFields } from './controls'
 import { t } from './i18n'
 import { flushSettingWrites, saveConfig } from './persistence'
-import { formatChoiceLabel, isNvidiaGpu, settingValue } from './render'
+import { formatChoiceLabel, isNvidiaGpu, settingValue, tx } from './render'
 import { state } from './state'
 import { type LaunchOptions, type Values } from './types'
+import { esc } from './ui'
 import { views } from './views'
 
 type GraphicsPreset = {
@@ -100,6 +101,43 @@ function graphicsPresets() {
   })
 }
 
+/** The preset a new player should start from on this PC, or none while the card is unknown. */
+function suggestedPreset(): string | null {
+  if (state.hardwarePending || !state.hardware) return null
+  const gb = (state.hardware.vramBytes ?? 0) / 2 ** 30
+  // DLSS 5's signed model runs on RTX 50 cards only, and its full-strength model is heavy.
+  if (isNvidiaGpu() && /RTX\s*50\d0/i.test(state.hardware.gpu ?? '')) {
+    return gb >= 23 ? 'ultimate' : gb >= 15 ? 'fidelity' : 'balanced'
+  }
+  if (gb > 0 && gb < 7.5) return 'performance'
+  return 'balanced'
+}
+
+/** The presets as cards: on the home screen and as a step of the first-run setup. */
+type PresetRow = { hint: string; control: string; current?: string; suggested?: { id: string; label: string } }
+
+function renderPresetRow(): PresetRow {
+  const presets = graphicsPresets()
+  const current = presets.find(matchesPreset)
+  const entry = current ?? presets[0]
+  const suggested = presets.find(item => item.id === suggestedPreset())
+  const cards = presets.map(item => `
+    <button type="button" class="preset-card${item === suggested ? ' suggested' : ''}" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
+      data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
+      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
+      <span class="preset-name">${tx(item.label)}</span>
+      <span class="preset-blurb">${tx(item.blurb)}</span>
+      <span class="preset-tags">${item.tags.map(tag => `<span class="preset-tag">${esc(tag)}</span>`).join('')}</span>
+    </button>`).join('')
+  return {
+    hint: state.hardwarePending ? t('Detecting…') : current?.description
+      ?? t('Custom mix: your own choices below. Pick a card to go back to a preset.'),
+    control: `<div class="preset-cards" role="radiogroup" aria-label="${tx('Preset')}">${cards}</div>`,
+    current: current?.id,
+    suggested: suggested && { id: suggested.id, label: suggested.label },
+  }
+}
+
 /** What Play starts, in a line beside the button. */
 function launchSummary(): string {
   if (state.hardwarePending || !state.config) return ''
@@ -178,4 +216,4 @@ function applyBestPreset(): void {
   views.refreshSettingsViewPreservingFocus()
 }
 
-export { applyBestPreset, applyGraphicsPreset, graphicsPresets, launchSummary, matchesPreset, presetOverrides, upscalingPresetLabel }
+export { applyBestPreset, applyGraphicsPreset, graphicsPresets, launchSummary, matchesPreset, renderPresetRow, suggestedPreset, presetOverrides, upscalingPresetLabel }

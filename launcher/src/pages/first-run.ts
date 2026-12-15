@@ -1,23 +1,26 @@
 import { renderRunnerSetup, requiredSetupFailure, runnerBlocked } from '../runner-settings'
 import type { ImportResult } from '../api/saves'
+import { invoke } from '@tauri-apps/api/core'
 import { backendText } from '../backend-text'
 import { icons } from '../controls'
 import { renderNoticeActions, setNotice } from '../feedback'
 import { t } from '../i18n'
 import { saveConfig } from '../persistence'
 import { shadersReady } from '../preparation'
-import { el, isBusyProcess, tx } from '../render'
+import { el, isBusyProcess, selectedRuntimes, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
 import { refineFailureNotice } from './logs'
+import { renderPresetRow } from '../graphics-presets'
 import { importSaveSource, refreshSaveSources } from './saves'
 import { saveDate, slotCount } from './saves/confirm'
 import './first-run.css'
 
 type SetupPath = 'gameDir' | 'larpExe'
-type Step = 'done' | 'now' | 'later'
-type PickPath = (key: SetupPath) => Promise<boolean | undefined>
+// 'open' is a step that can be done at any point once the paths are set; it never holds the others up.
+type Step = 'done' | 'now' | 'later' | 'open'
+type PickPath = (key: SetupPath, known?: string) => Promise<boolean | undefined>
 type Prepare = (kind: 'shaders') => Promise<void>
 
 let saves: { destination: string; result: ImportResult | null } | undefined
@@ -26,6 +29,8 @@ let importError: { destination: string; message: string } | undefined
 let prepareError: string | undefined
 let selectedSource: string | undefined
 let finishing = false
+// Game folders found on this PC: undefined before the search, null while it runs.
+let found: string[] | null | undefined
 
 // The two optional steps remain visible after path validation enables Play.
 export function showFirstRun(): boolean {
@@ -38,6 +43,20 @@ export function firstRunReady(): boolean {
 
 export function firstRunSubtitle(): string {
   return t('Moonshine finds most things on its own.')
+}
+
+/** Looks for the game near the launcher and on this PC's drives, once, while no folder is set. */
+export function lookForGame(): void {
+  if (found !== undefined || !state.firstRunPending || state.config.paths.gameDir) return
+  found = null
+  void (async () => {
+    try {
+      found = (await invoke<string[]>('find_game_dirs')) ?? []
+    } catch {
+      found = []
+    }
+    if (state.firstRunPending && state.pathStates.gameDir.state !== 'ok') redrawSetup('use-found-0')
+  })()
 }
 
 export function firstRunPlayHint(): string {
@@ -94,6 +113,14 @@ export function updateFirstRunActions(): void {
   }
   const source = el<HTMLSelectElement>('setup-source')
   if (source) source.disabled = setupBlocked('import')
+  const extras = el<HTMLButtonElement>('setup-extras')
+  if (extras) {
+    extras.disabled = setupBlocked('extras')
+    if (state.runtimeBusy) extras.textContent = t('Downloading…')
+  }
+  const suggested = el<HTMLButtonElement>('setup-suggested')
+  if (suggested) suggested.disabled = state.hardwarePending || !!state.process?.active
+  lookForGame()
 }
 
 function pathStep(key: SetupPath, current: boolean): string {
@@ -107,10 +134,21 @@ function pathStep(key: SetupPath, current: boolean): string {
   const path = (game && state.config.linux?.gameFile) || state.config.paths[key]
   const title = file ? t('Choose your game folder or file') : game ? t('Choose your game folder') : done ? t('Moonshine core found') : t('Moonshine core')
   const error = pathError?.key === key ? pathError.message : check.state === 'error' ? check.detail : ''
+  const offers = game && !done && !checking ? found : undefined
+  if (offers?.length) {
+    const list = offers.slice(0, 3).map((dir, index) => `
+      <div class="found-game">
+        <bdi dir="ltr" class="save-path">${esc(dir)}</bdi>
+        <button type="button" class="btn sm primary" id="use-found-${index}" data-onboard="gameDir" data-found="${esc(dir)}"${setupBlocked(key) ? ' disabled' : ''}>${tx('Use this folder')}</button>
+      </div>`).join('')
+    return step(1, current ? 'now' : 'later', t('Found your game'),
+      `<small>${offers.length === 1 ? tx('Found on this PC. Is this the one?') : tx('Found on this PC. Which one?')}</small>${list}${error ? errorLine(error) : ''}`,
+      `<button type="button" class="btn sm ghost" id="choose-game" data-onboard="gameDir"${setupBlocked(key) ? ' disabled' : ''}>${icons.folder}${tx('Another folder')}</button>`)
+  }
   const detail = done
     ? `<small><bdi dir="ltr" class="save-path">${esc(path)}</bdi>${check.version ? ' · ' + tx('Version {0}', check.version) : ''}</small>`
     : checking ? `<small>${tx('Checking…')}</small>`
-    : error ? '' : `<small>${file ? tx('Choose the game executable or its folder') : game ? tx('Select the folder where the game is installed.') : tx('Choose the Moonshine core from your installation.')}</small>`
+    : error ? '' : `<small>${file ? tx('Choose the game executable or its folder') : game ? (offers === null ? tx('Looking for the game on this PC…') : tx('Select the folder where the game is installed.')) : tx('Choose the Moonshine core from your installation.')}</small>`
   if (fixed && !done) {
     return step(2, current ? 'now' : 'later', title, checking ? detail : errorLine(error || t('Check the bundled core and extract the complete archive.')),
       facts.runtimeDir && !checking ? `<button type="button" class="btn sm" data-runner-action="repair"${runnerBlocked() ? ' disabled' : ''}>${tx('Use bundled core')}</button>` : '')
@@ -132,20 +170,46 @@ function pathIssue(key: 'dataDir' | 'cacheDir'): string {
   </div>`
 }
 
+function lookStep(): string {
+  const title = t('Pick your look')
+  if (!state.ready) return step(3, 'later', title, `<small>${tx('One choice sets everything. You can change it any time.')}</small>`)
+  const preset = renderPresetRow()
+  const suggested = preset.suggested && !preset.current
+    ? `<button type="button" class="btn sm primary" id="setup-suggested" data-action="graphics-preset" data-profile="${esc(preset.suggested.id)}">${tx('Use {0}', t(preset.suggested.label))}</button>` : ''
+  const hint = preset.suggested && !preset.current
+    ? tx('Suggested for your graphics card: {0}. Pick any card; you can change it any time.', t(preset.suggested.label))
+    : esc(preset.hint)
+  return step(3, preset.current ? 'done' : 'open', title,
+    `${preset.control}<div class="setup-look-foot"><small>${hint}</small>${suggested}</div>`)
+}
+
+function extrasStep(): string {
+  const title = t('Get the extras')
+  const about = `<small>${tx('The DLSS, frame generation and other files your choices need. Moonshine downloads and checks them for you.')}</small>`
+  if (!state.ready) return step(4, 'later', title, about)
+  const { recommended, pending } = selectedRuntimes()
+  if (state.runtimeBusy) return step(4, 'open', title, `<small role="status">${tx('Downloading…')}</small>`)
+  if (!state.runtimesChecked || !recommended.length) return step(4, 'open', title, `<small role="status">${tx('Checking…')}</small>`)
+  if (!pending.length) return step(4, 'done', title, `<small role="status">${tx('All {0} are in place.', recommended.length)}</small>`)
+  const names = pending.map(pkg => t(pkg.title)).join(' · ')
+  return step(4, 'open', title, `<small>${esc(names)}</small>`,
+    `<button type="button" class="btn sm primary" id="setup-extras" data-runtime="all"${setupBlocked('extras') ? ' disabled' : ''}>${icons.download}${pending.length === 1 ? tx('Download 1 file') : tx('Download {0} files', pending.length)}</button>`)
+}
+
 function savesStep(): string {
   const dataDir = state.config.paths.dataDir
   const title = t('Bring your saves')
   if (!state.ready) {
     const issue = pathIssue('dataDir')
     const current = state.pathStates.gameDir.state === 'ok' && state.pathStates.larpExe.state === 'ok'
-    return step(3, current && issue ? 'now' : 'later', title, issue || `<small>${tx('Optional')}</small>`)
+    return step(5, current && issue ? 'now' : 'later', title, issue || `<small>${tx('Optional')}</small>`)
   }
   if (saves?.destination === dataDir) {
     const result = saves.result
     const summary = result
       ? tx('Imported {0}.', slotCount(result.slots)) + (result.backupId ? ' ' + tx('A backup was kept.') : '')
       : tx('Skipped. Import later from Saves.')
-    return step(3, 'done', title, `<small role="status">${summary}</small>`)
+    return step(5, 'done', title, `<small role="status">${summary}</small>`)
   }
   const sources = state.saveSources?.filter(src => src.dataDir !== dataDir) ?? []
   const disabled = setupBlocked('import') ? ' disabled' : ''
@@ -175,7 +239,7 @@ function savesStep(): string {
   } else {
     detail = `<small>${tx('No other saves found.')}</small>`
   }
-  return step(3, 'now', title, detail + later + (error ? errorLine(error) : ''), actions)
+  return step(5, 'now', title, detail + later + (error ? errorLine(error) : ''), actions)
 }
 
 function shaderStep(): string {
@@ -205,7 +269,7 @@ function shaderStep(): string {
       ${icons.shaders}${tx('Prepare')}
     </button>` : ''}` : ''
   const status = current || needsCache ? 'now' : 'later'
-  return step(4, prepared && !issue ? 'done' : status, t('Prepare shaders'), issue || detail, actions)
+  return step(6, prepared && !issue ? 'done' : status, t('Prepare shaders'), issue || detail, actions)
 }
 
 function pcNote(): string {
@@ -223,6 +287,8 @@ export function renderFirstRunSetup(): string {
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}
+      ${lookStep()}
+      ${extrasStep()}
       ${savesStep()}
       ${shaderStep()}
     </ol>
@@ -249,6 +315,11 @@ async function finishSetup(): Promise<void> {
   }
 }
 
+/** Redraws the setup steps after a preset or a download changes what they show. */
+export function refreshFirstRun(): void {
+  if (showFirstRun()) redrawSetup()
+}
+
 export function firstRunProcessChanged(): void {
   prepareError = undefined
   if (state.tab === 'Play' && state.process?.kind === 'shaders' && state.process.cancelled &&
@@ -266,7 +337,7 @@ export async function runFirstRunAction(button: HTMLButtonElement, pick: PickPat
     views.updateChrome()
     try {
       const before = state.notice
-      if (await pick(action) === false) {
+      if (await pick(action, button.dataset.found) === false) {
         const message = takeStepError(before)
         if (message) pathError = { key: action, message }
       }

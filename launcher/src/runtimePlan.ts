@@ -20,6 +20,7 @@ interface Selection {
   rr: string
   int8: boolean
   unlocker: boolean
+  nr?: string
 }
 
 export function runtimePlan(packages: Package[], gpu: Hardware | undefined, selected: Selection, agility = true) {
@@ -37,6 +38,8 @@ export function runtimePlan(packages: Package[], gpu: Hardware | undefined, sele
     if (selected.rr === 'on') wanted.add('dlss-rr')
     if (selected.int8) wanted.add('dlss-int8')
   }
+  // This edition's DLSS 5 reads the NVIDIA-signed file from the dlss folder, whatever the upscaler.
+  if (rtx && selected.nr === 'on') wanted.add('dlss-nr')
   if (!['default', 'off'].includes(selected.generation)) {
     wanted.add(fg)
     if (fg === 'dlss') {

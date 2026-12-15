@@ -180,3 +180,62 @@
 .launch-summary:not([hidden]) + .launch-group {
   margin-inline-start: 0;
 }
+
+/* --- First run: the setup steps -------------------------------------------- */
+.preset-card.suggested:not([aria-checked="true"]) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
+.guided-setup .setup-step .preset-cards {
+  margin-block: 6px 4px;
+}
+
+.guided-setup .setup-step:has(.preset-cards) {
+  align-items: start;
+}
+
+.guided-setup .setup-step .preset-card {
+  min-height: 0;
+  padding: 10px 11px 9px;
+}
+
+.setup-look-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.setup-look-foot small {
+  flex: 1 1 260px;
+}
+
+.guided-setup .setup-step.open strong {
+  color: var(--fg);
+}
+
+.guided-setup .setup-step.open .step-num {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.found-game {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.found-game .save-path {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}

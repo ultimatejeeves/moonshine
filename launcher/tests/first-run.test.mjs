@@ -39,6 +39,9 @@ function fixture() {
       clearTimeout(timer) { if (state.timer === timer) state.timer = undefined },
     },
     invoke(cmd, args) { calls.push([cmd, args]) },
+    // The look and extras steps are open at any point and never hold the other steps up.
+    renderPresetRow: () => ({ hint: 'Custom mix', control: '<div class="preset-cards"></div>' }),
+    selectedRuntimes: () => ({ pending: [], recommended: [{ id: 'sdl', title: 'SDL', status: 'Verified' }] }), runtimesChecked: true,
   }
   script.runInNewContext(state)
   state.click = (onboard, attrs = {}) => state.runFirstRunAction({ dataset: { onboard, ...attrs } }, state.pick, state.prepare)
@@ -52,7 +55,7 @@ test('first install keeps optional steps on Play without blocking it or requirin
   assert.equal(s.firstRunPlayHint(), 'Finish setup to play')
   assert.equal(s.firstRunSubtitle(), 'Moonshine finds most things on its own.')
   const html = s.renderFirstRunSetup()
-  assert.equal(html.match(/<li /g).length, 4)
+  assert.equal(html.match(/<li /g).length, 6)
   assert.equal(html.match(/aria-current="step"/g).length, 1)
   assert.match(html, /Source &lt;1&gt;/)
   assert.match(html, /data-tab="System"/)

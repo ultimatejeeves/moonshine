@@ -39,6 +39,101 @@ pub(crate) fn resolve_game_path(path: PathBuf) -> Reply<(PathBuf, PathBuf)> {
     }
 }
 
+/// Folders that hold the game, for a first run that has none set: beside the launcher, in the
+/// player's Downloads, Desktop and Documents, and on every fixed drive, each two levels deep.
+/// It reads folder listings only and stops at a handful of finds.
+#[tauri::command]
+pub async fn find_game_dirs() -> Reply<Vec<PathBuf>> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut roots = Vec::new();
+        if let Some(beside) = std::env::current_exe().ok().as_deref().and_then(Path::parent) {
+            roots.push(beside.to_owned());
+            roots.extend(beside.parent().map(Path::to_owned));
+        }
+        if let Some(home) = std::env::var_os("USERPROFILE").map(PathBuf::from) {
+            roots.extend(["Downloads", "Desktop", "Documents"].map(|name| home.join(name)));
+        }
+        roots.extend(fixed_drives());
+        find_games(&roots, GAME_FILE)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(any(test, windows))]
+const GAME_FILE: &str = config::GAME_EXE;
+#[cfg(not(any(test, windows)))]
+const GAME_FILE: &str = "game_scarlett_master.exe";
+
+#[cfg(windows)]
+fn fixed_drives() -> Vec<PathBuf> {
+    use windows::{
+        Win32::Storage::FileSystem::{GetDriveTypeW, GetLogicalDrives},
+        core::PCWSTR,
+    };
+    const DRIVE_FIXED: u32 = 3;
+    // SAFETY: no arguments; the result is a bit per drive letter.
+    let mask = unsafe { GetLogicalDrives() };
+    (0..26u8)
+        .filter(|letter| mask & (1u32 << *letter) != 0)
+        .filter_map(|letter| {
+            let root = format!("{}:\\", char::from(b'A' + letter));
+            let wide: Vec<u16> = root.encode_utf16().chain([0]).collect();
+            // SAFETY: `wide` is a NUL-terminated string that outlives the call.
+            (unsafe { GetDriveTypeW(PCWSTR(wide.as_ptr())) } == DRIVE_FIXED)
+                .then(|| PathBuf::from(root))
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn fixed_drives() -> Vec<PathBuf> {
+    Vec::new()
+}
+
+/// Every folder among `roots`, their folders and those folders' folders that holds `file`,
+/// in that order and without repeats. Links are not followed and system folders are skipped.
+fn find_games(roots: &[PathBuf], file: &str) -> Vec<PathBuf> {
+    const LIMIT: usize = 6;
+    const SKIP: &[&str] = &[
+        "windows", "programdata", "$recycle.bin", "system volume information", "recovery",
+        "perflogs", "msocache", "config.msi", "$windows.~bt", "$windows.~ws", "$winreagent",
+    ];
+    fn folders(dir: &Path) -> Vec<PathBuf> {
+        fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .filter(|entry| {
+                let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+                !SKIP.contains(&name.as_str())
+            })
+            .map(|entry| entry.path())
+            .collect()
+    }
+    let mut found: Vec<PathBuf> = Vec::new();
+    let mut seen = |dir: &Path, found: &mut Vec<PathBuf>| {
+        if dir.join(file).is_file() && !found.iter().any(|known| known == dir) {
+            found.push(dir.to_owned());
+        }
+    };
+    for root in roots {
+        seen(root, &mut found);
+        for child in folders(root) {
+            seen(&child, &mut found);
+            for grandchild in folders(&child) {
+                seen(&grandchild, &mut found);
+            }
+            if found.len() >= LIMIT {
+                found.truncate(LIMIT);
+                return found;
+            }
+        }
+    }
+    found
+}
+
 fn inspect(path: &Path) -> Reply<Option<String>> {
     let (folder, file) = resolve_game_path(path.to_owned())?;
     Ok(image_version(&file).or_else(|| manifest_version(&folder)))
@@ -162,5 +257,29 @@ mod tests {
         image[0x88] = 0;
         fs::write(&exe, image).unwrap();
         assert_eq!(inspect(dir).unwrap().as_deref(), Some("2.3.4.5"));
+    }
+}
+
+#[cfg(test)]
+mod find_tests {
+    use super::*;
+
+    #[test]
+    fn the_search_finds_the_game_two_levels_down_once_and_skips_system_folders() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let put = |folder: &Path| {
+            fs::create_dir_all(folder).unwrap();
+            fs::write(folder.join("game.exe"), b"MZ").unwrap();
+        };
+        put(&root.join("Games").join("Title"));
+        put(&root.join("Title two"));
+        put(&root.join("Windows").join("Hidden"));
+        put(&root.join("a").join("b").join("too deep"));
+        fs::create_dir_all(root.join("Empty")).unwrap();
+        let mut found = find_games(&[root.to_owned(), root.join("Games")], "game.exe");
+        found.sort();
+        assert_eq!(found, [root.join("Games").join("Title"), root.join("Title two")]);
+        assert!(find_games(&[root.join("missing")], "game.exe").is_empty());
     }
 }

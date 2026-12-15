@@ -204,7 +204,7 @@ async function savePath(key: keyof Paths | 'mfgUnlocker', value: string, edit?: 
   }
 }
 
-async function pickPath(key: keyof Paths | 'mfgUnlocker'): Promise<boolean | undefined> {
+async function pickPath(key: keyof Paths | 'mfgUnlocker', known?: string): Promise<boolean | undefined> {
   if (state.updateInstalling || (key === 'larpExe' && state.boot?.platform && !state.boot.platform.pickers.some(([id]) => id === key))) return
   const revision = state.updateRevision
   const before = key === 'cacheDir' ? state.cacheEdit : undefined
@@ -212,7 +212,8 @@ async function pickPath(key: keyof Paths | 'mfgUnlocker'): Promise<boolean | und
   const ext = key === 'mfgUnlocker' ? 'dll' : field?.ext
   const locatingCore = key === 'larpExe' && state.firstRunPending
   const current = key === 'mfgUnlocker' ? state.config.launch.mfgUnlocker : state.config.paths[key]
-  const chosen = await open({
+  // A folder the launcher found itself needs no dialog.
+  const chosen = known ?? await open({
     title: locatingCore ? t('Locate core') : t('Select {0}', t(field?.label ?? 'MFG-Unlocker DLL')),
     directory: !ext,
     multiple: false,

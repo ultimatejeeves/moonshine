@@ -120,8 +120,11 @@ pub(crate) fn base_dir(
 ) -> anyhow::Result<PathBuf> {
     use crate::{portable_directory, use_legacy_directory};
     let legacy = Path::new("F:/UserData/larp-launcher");
+    // Moonshine keeps to its own folder. An extracted package (the core beside the launcher, in
+    // a folder that can be written to) holds its settings, saves and cache, so it shares nothing
+    // with another edition and deleting the folder removes all of it.
     let portable = launcher.parent().map(Path::to_owned)
-        .filter(|dir| portable_directory(dir));
+        .filter(|dir| portable_directory(dir) || extracted_package(dir));
     let base = if let Some(dir) = portable {
         dir
     } else if use_legacy_directory(legacy, cfg!(debug_assertions)) {
@@ -130,6 +133,30 @@ pub(crate) fn base_dir(
         fallback()?
     };
     Ok(base)
+}
+
+/// Whether `dir` is a package extracted somewhere the player can write to.
+fn extracted_package(dir: &Path) -> bool {
+    dir.join("vodka.exe").is_file()
+        && tempfile::Builder::new()
+            .prefix(".moonshine-write-test")
+            .tempfile_in(dir)
+            .is_ok()
+}
+
+#[test]
+fn an_extracted_package_keeps_its_settings_beside_the_launcher() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let elsewhere = || Ok(dir.join("per user"));
+    let launcher = dir.join("vodka-launcher.exe");
+    assert!(!extracted_package(dir));
+    std::fs::write(dir.join("vodka.exe"), b"").unwrap();
+    assert!(extracted_package(dir));
+    assert_eq!(base_dir(&launcher, elsewhere).unwrap(), dir);
+    // The write test leaves nothing behind.
+    assert_eq!(std::fs::read_dir(dir).unwrap().count(), 1);
+    assert!(!extracted_package(&dir.join("missing")));
 }
 
 pub(crate) fn shader_dir(root: &Path) -> Option<PathBuf> {

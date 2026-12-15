@@ -1,7 +1,7 @@
 import { backendText } from '../backend-text'
 import { icons, segmentedTitleControls } from '../controls'
 import { updateFrameMetrics } from '../frameMetrics'
-import { graphicsPresets, matchesPreset, presetOverrides } from '../graphics-presets'
+import { presetOverrides, renderPresetRow } from '../graphics-presets'
 import { getLanguage, t } from '../i18n'
 import {
   compactGpuName,
@@ -27,7 +27,7 @@ import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
 import { esc, renderSwitch } from '../ui'
 import { type Page, views } from '../views'
-import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
+import { firstRunSubtitle, refreshFirstRun, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 
 function resetLiveMetrics(kind: ProcessKind): void {
   state.telemetry = { startedAt: Date.now(), fps: null, frameMs: null }
@@ -180,25 +180,6 @@ function updateFactsBar(): void {
   }
 }
 
-function renderPresetRow(): { hint: string; control: string } {
-  const presets = graphicsPresets()
-  const current = presets.find(matchesPreset)
-  const entry = current ?? presets[0]
-  const cards = presets.map(item => `
-    <button type="button" class="preset-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
-      data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
-      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
-      <span class="preset-name">${tx(item.label)}</span>
-      <span class="preset-blurb">${tx(item.blurb)}</span>
-      <span class="preset-tags">${item.tags.map(tag => `<span class="preset-tag">${esc(tag)}</span>`).join('')}</span>
-    </button>`).join('')
-  return {
-    hint: state.hardwarePending ? t('Detecting…') : current?.description
-      ?? t('Custom mix: your own choices below. Pick a card to go back to a preset.'),
-    control: `<div class="preset-cards" role="radiogroup" aria-label="${tx('Preset')}">${cards}</div>`,
-  }
-}
-
 /** The fork's own features, one switch each. */
 function renderFeatureTiles(): string {
   const tile = (name: string, about: string, control: string): string => `
@@ -275,6 +256,8 @@ function renderQuickGraphicsInner(): string {
 }
 
 function updateQuickGraphics(): void {
+  // During setup the same presets and downloads are shown as steps.
+  refreshFirstRun()
   const host = el('quick-graphics-body')
   if (host) replaceContent(host, renderQuickGraphicsInner())
   views.updateChrome()
