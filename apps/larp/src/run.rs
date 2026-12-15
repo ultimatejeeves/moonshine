@@ -324,6 +324,8 @@ pub fn run(
     crate::hooks::speech(&hash, image.base());
     crate::hooks::video_planes(&hash, image.base());
     crate::heap_events::heap_events(&hash, image.base());
+    // After every other hook: these check the bytes they replace and leave alone what another hook holds.
+    crate::rage_opt::install(&hash, image.base(), image.info());
     let late = LateDlls {
         host: resolver.host.clone(),
         title_dir: title_dir.to_owned(),

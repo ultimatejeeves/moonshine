@@ -224,6 +224,17 @@ const RUNTIME_ONLY: &[&str] = &[
     "LARP_LIGHTING_PROF",
     "LARP_P11_SPLIT",
     "LARP_RT_PHASE_BOOST",
+    // Fixes to the title's own code (apps/larp/src/rage_opt.rs, larp-loader's tls.rs).
+    "LARP_PSO_CACHE",
+    "LARP_PSO_CACHE_VERIFY",
+    "LARP_CAS_TO_LOCK_ADD",
+    "LARP_RAGE_REFCOUNT_PATCH",
+    "LARP_DIV4_PATCH",
+    "LARP_FAST_TANF",
+    "LARP_FAST_SCAN_4DA9EC0",
+    "LARP_TLS_ELIDE",
+    "LARP_TLS_KEEP_INDEX",
+    "LARP_TLS_LEGACY_47118ED",
 ];
 /// Nor do those with these prefixes.
 const RUNTIME_ONLY_PREFIXES: [&str; 4] = [

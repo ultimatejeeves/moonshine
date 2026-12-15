@@ -13,6 +13,7 @@ mod inspect;
 mod mips;
 mod mods;
 mod pieces;
+mod rage_opt;
 mod rain;
 mod run;
 mod shader;

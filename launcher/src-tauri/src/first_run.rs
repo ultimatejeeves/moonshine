@@ -113,7 +113,7 @@ fn find_games(roots: &[PathBuf], file: &str) -> Vec<PathBuf> {
             .collect()
     }
     let mut found: Vec<PathBuf> = Vec::new();
-    let mut seen = |dir: &Path, found: &mut Vec<PathBuf>| {
+    let seen = |dir: &Path, found: &mut Vec<PathBuf>| {
         if dir.join(file).is_file() && !found.iter().any(|known| known == dir) {
             found.push(dir.to_owned());
         }
