@@ -11,7 +11,7 @@ const names = [
   'installUpdate', 'runRunnerAction', 'runnerBlocked', 'editRunner', 'commitRunner', 'restoreRunnerField',
   'requiredSetupFailure', 'syncRunnerControls', 'firstRunReady', 'launchProcess', 'changedSettings', 'resetOverrides',
   'resetSetting', 'resetActiveSettingsTab', 'refreshPcChecks', 'saveConfig', 'settingValue', 'reviewLauncherImport',
-  'resolvePendingImport', 'updateActionbar', 'firstRunPlayHint',
+  'resolvePendingImport', 'updateActionbar', 'firstRunPlayHint', 'firstRunPlayReady',
 ]
 const functions = statements.filter(n => ts.isFunctionDeclaration(n) && names.includes(n.name.text))
 assert.equal(functions.length, names.length)

@@ -41,6 +41,12 @@ export function firstRunReady(): boolean {
   return state.ready && !state.boot?.platform?.importPath && !requiredSetupFailure()
 }
 
+/** Play needs Microsoft's Direct3D 12 files: without them the game only reports an error. */
+export function firstRunPlayReady(): boolean {
+  if (!firstRunReady()) return false
+  return !state.firstRunPending || !state.runtimesChecked || !selectedRuntimes().pending.some(pkg => pkg.id === 'agility')
+}
+
 export function firstRunSubtitle(): string {
   return t('Moonshine finds most things on its own.')
 }
@@ -61,13 +67,13 @@ export function lookForGame(): void {
 
 export function firstRunPlayHint(): string {
   if (requiredSetupFailure()) return t('Check the runner in System before playing.')
-  return t('Finish setup to play')
+  return firstRunReady() ? t('Get the extras to play') : t('Finish setup to play')
 }
 
-function redrawSetup(focus?: string): void {
+function redrawSetup(...focus: string[]): void {
   if (state.tab !== 'Play') return views.updateChrome()
   views.renderPane()
-  if (focus && document.activeElement === document.body) el(focus)?.focus()
+  if (focus.length && document.activeElement === document.body) focus.map(id => el(id)).find(Boolean)?.focus()
 }
 
 function step(number: number, status: Step, title: string, detail: string, actions = ''): string {
@@ -347,10 +353,9 @@ export async function runFirstRunAction(button: HTMLButtonElement, pick: PickPat
       pathError = { key: action, message: String(error) }
     } finally {
       state.setupBusy = null
-      const next = state.ready
-        ? state.saveSources?.length ? 'setup-import' : 'setup-skip'
-        : state.pathStates.gameDir.state === 'ok' ? 'choose-core' : 'choose-game'
-      redrawSetup(next)
+      // On to the next step that is not done: the look, the files it needs, then the saves.
+      if (state.ready) redrawSetup('setup-suggested', 'setup-extras', state.saveSources?.length ? 'setup-import' : 'setup-skip')
+      else redrawSetup(state.pathStates.gameDir.state === 'ok' ? 'choose-core' : 'choose-game')
     }
     return
   }

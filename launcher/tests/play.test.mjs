@@ -9,7 +9,7 @@ import { launcherScript, statements } from './launcher-source.mjs'
 // Exercise the actual page logic, mocking only the host, storage and queues.
 const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGraphicsPreset', 'applyBestPreset', 'applyPreset', 'presetOverrides', 'upscalingPreset', 'graphicsPresets', 'runsDlss5', 'suggestedPreset',
   'displayResolution', 'adoptDisplayResolution', 'renderResolutionSelectHtml', 'defaultResolutionLabel', 'isSeriesS',
-  'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
+  'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
   'playHeading', 'statusText', 'updateTopbarLiveChip', 'updateActionbar', 'updateShaderDrawer', 'runtimeNote', 'dlssFgStackState',

@@ -52,7 +52,7 @@ test('first install keeps optional steps on Play without blocking it or requirin
   const s = fixture()
   assert.equal(s.showFirstRun(), true)
   assert.equal(s.firstRunReady(), true)
-  assert.equal(s.firstRunPlayHint(), 'Finish setup to play')
+  assert.equal(s.firstRunPlayReady(), true)
   assert.equal(s.firstRunSubtitle(), 'Moonshine finds most things on its own.')
   const html = s.renderFirstRunSetup()
   assert.equal(html.match(/<li /g).length, 6)
@@ -100,6 +100,27 @@ test('only missing required paths start setup on an existing install and version
   await s.refreshReady()
   assert.equal(s.firstRunReady(), false)
   assert.doesNotMatch(s.renderFirstRunSetup(), /Version 1.2.3.4|setup-import/)
+})
+
+test('a new setup goes to the look next, and Play waits for the Direct3D 12 files', async () => {
+  const s = fixture()
+  const seen = []
+  const button = id => ({ focus: () => seen.push(id) })
+  s.document.activeElement = s.document.body
+  Object.assign(s.elements, { 'setup-suggested': button('look'), 'setup-extras': button('extras'), 'setup-import': button('saves') })
+  s.pick = async () => true
+  await s.click('gameDir')
+  delete s.elements['setup-suggested']
+  await s.click('gameDir')
+  delete s.elements['setup-extras']
+  await s.click('gameDir')
+  assert.deepEqual(seen, ['look', 'extras', 'saves'])
+  assert.equal(s.firstRunPlayReady(), true)
+  s.selectedRuntimes = () => ({ pending: [{ id: 'agility', title: 'D3D12' }], recommended: [{ id: 'agility', title: 'D3D12' }] })
+  assert.equal(s.firstRunPlayReady(), false)
+  assert.equal(s.firstRunPlayHint(), 'Get the extras to play')
+  s.firstRunPending = false
+  assert.equal(s.firstRunPlayReady(), true)
 })
 
 test('only a successful shared import for the current destination advances setup', async () => {
