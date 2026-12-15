@@ -23,7 +23,9 @@ pub(crate) fn command(path: impl AsRef<std::ffi::OsStr>) -> Command {
 pub(crate) fn run_nvprofile_elevated(_: &Path, _: &Path) -> bool {
     false
 }
-pub(crate) fn ensure_nvprofile(_: &Path, _: &Path, _: &mut crate::process::Output) {}
+pub(crate) fn ensure_nvprofile(_: &Path, _: &Path, _: &mut crate::process::Output) -> bool {
+    true
+}
 
 use crate::config::Config;
 pub(crate) fn host_facts(

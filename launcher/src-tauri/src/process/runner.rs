@@ -278,8 +278,22 @@ impl Runner {
                 }
                 crate::pcsetup::repair_bundled_promoted_sidecars(config, root);
                 warn_foreign_shaders(config, root, output);
-                if nvidia {
-                    ensure_nvprofile(&config.paths.larp_exe, root, output);
+                // The driver's setting is kept by program: without it the Zen 5 core could
+                // lose the device where the standard one, approved long ago, does not.
+                if nvidia
+                    && !ensure_nvprofile(&config.paths.larp_exe, root, output)
+                    && let Some(standard) = crate::cpu::standard_of(&config.paths.larp_exe)
+                {
+                    output.note("Starting the standard engine instead of the Zen 5 one this time.");
+                    let mut config = config.clone();
+                    config.paths.larp_exe = standard;
+                    first = planned(ctx, &config, root, kind, false)?;
+                    apply_truekeys_compat(
+                        &mut first,
+                        kind,
+                        &config.paths.game_dir,
+                        ctx.mouse_override().as_deref(),
+                    );
                 }
             }
             Kind::Shaders => {

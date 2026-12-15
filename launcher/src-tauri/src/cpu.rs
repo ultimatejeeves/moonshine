@@ -113,6 +113,12 @@ pub fn runner(standard: &Path, wanted: bool) -> PathBuf {
     pick(standard, wanted && zen5())
 }
 
+/// The standard core beside `exe` when `exe` is the Zen 5 one.
+pub fn standard_of(exe: &Path) -> Option<PathBuf> {
+    let standard = exe.with_file_name("vodka.exe");
+    (exe.file_name().is_some_and(|n| n == ZEN5_RUNNER) && standard.is_file()).then_some(standard)
+}
+
 fn pick(standard: &Path, zen5: bool) -> PathBuf {
     let named = standard.file_name().is_some_and(|n| n.eq_ignore_ascii_case("vodka.exe"));
     let sibling = standard.with_file_name(ZEN5_RUNNER);
@@ -147,6 +153,8 @@ mod tests {
         std::fs::write(&zen5, one).unwrap();
         assert_eq!(pick(&standard, true), zen5);
         assert_eq!(pick(&standard, false), standard);
+        assert_eq!(standard_of(&zen5), Some(standard.clone()));
+        assert_eq!(standard_of(&standard), None);
         assert_eq!(runner(&standard, false), standard);
         let custom = dir.path().join("my-core.exe");
         std::fs::write(&custom, one).unwrap();
