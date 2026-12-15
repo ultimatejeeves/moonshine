@@ -2,74 +2,105 @@
 
 *distilled with VODKA*
 
-**[☕ Support Moonshine on Ko-fi](https://ko-fi.com/imightbebruce)**
+Moonshine is a fork of [VODKA](https://github.com/skuza-oss/vodka) for people who care what the game looks like. It runs the same Xbox Series title on your PC, on the same engine, with far more control over the picture and a launcher that sets it all up for you.
 
-Moonshine is an edition of [VODKA](https://github.com/skuza-oss/vodka), the Xbox Series compatibility layer by **skuza**. VODKA's work is making the game run fast and stable on a PC. Moonshine keeps all of that, takes VODKA's performance work as it lands, and spends its own effort on two things: **how the game looks** and **how it feels to set up and play**.
+VODKA 0.7.5 gives you two DLSS 5 options: a switch and a render scale. Moonshine gives you eighteen, all in the in-game menu.
 
-The current build is based on VODKA v0.7.5 and is a **beta**: [what to try and how to report it](docs/beta-testing.md). File names (`vodka.exe`, `vodka-launcher.exe`) and `LARP_*` variables keep their VODKA names.
+**[Download the beta](../../releases)** · [Tester guide](docs/beta-testing.md) · [Buy me a Ko-fi](https://ko-fi.com/imightbebruce)
 
-## What Moonshine adds
+## DLSS 5, with the controls exposed
 
-### A launcher you can hand to someone else
+On the Ultimate preset it runs at full strength: you can pick out single hairs in a beard and the weave in a cap. If that's too much for your taste, or not enough, here's what you can change:
 
-- **Guided first run.** A new player needs the game's folder and this folder, nothing more. Setup finds the game on the PC, checks the PC, suggests a look for the graphics card, downloads the files that look needs and prepares the shaders.
-- **One choice sets everything.** The home screen is a row of preset cards, a row of feature switches (DLSS 5, Ray Reconstruction, HDR, YouTube) and one Play button that says what it will start.
-- **Presets matched to the card.** Setup suggests one from the card's model and memory; any preset shown can still be picked.
+| Control | What it does |
+| --- | --- |
+| Model | The full one, or a lighter one that costs less GPU time |
+| Style | Natural stays near the game's own colours. Cinematic and standard push further |
+| Intensity | Overall strength, from 0 to 2 |
+| Local tone | More contrast and stronger colour in small areas |
+| Local structure | How much fine surface detail gets added |
+| Skin structure | A separate detail level for skin, so sharpening a brick wall doesn't wreck everyone's face |
+| Blend and mix | Use the result as is, mix it with the original, or protect the highlights |
+| Passes | Run it once, or twice if you have the GPU to spare |
+| Render scale | From a third of your resolution up to full size |
+| HDR bridge and highlight fade | Makes it work on an HDR display and keeps bright lights bright |
 
-  | Preset | What it is | Suggested for |
-  | --- | --- | --- |
-  | Performance | Series S profile, DLSS or FSR performance, lighter textures and density | cards under 8 GB |
-  | Balanced | Series S profile, quality upscaling, 2x frame generation | 8 to 16 GB cards (RTX 4070 Ti class) |
-  | High | Series X detail, quality upscaling, 2x frame generation | 20 GB and larger cards without DLSS 5 |
-  | Quality | Series X at native resolution, longer draw distance | never suggested; a step up by choice |
-  | High fidelity | DLSS 5 on its fast model, Ray Reconstruction, 2x frame generation | 16 GB RTX 50 cards |
-  | Ultimate | DLSS 5 on its main model at full strength, 4x frame generation, longest draw distance | 24 GB and larger RTX 50 cards |
+Press `F11` to turn it on and off while you play, or `Ctrl+F11` to split the screen and compare. You need an RTX 50 card for this part.
 
-  The two DLSS 5 presets are shown on RTX 50 cards only, where DLSS 5 runs. The suggestions for cards other than the RTX 5090 are estimates and have not been measured on those cards.
-- **Starts at your display's size.** A new setup uses the main display's own resolution when it is below 4K, instead of a fixed 1080p or 4K; the Resolution list marks that size.
-- **Its own look, and self-contained.** The Moonshine theme (night sky and moonlight) in the launcher and the in-game panels. Settings, saves and caches stay in the extracted folder. Moonshine does not update itself.
+It runs alongside Ray Reconstruction and up to 4x frame generation. You can also pick which DLSS upscaling model the game uses.
 
-### Performance
+## Pick a look and play
 
-- **Processor work ported from [larp-more-better](https://github.com/larp-more-better/larp-more-better)** (GPL-3.0): a cache in front of the game's pipeline lookups, atomic adds in place of retry loops, and thread data read natively where that is safe. Each has its own switch.
-- **A Zen 5 engine.** `vodka-znver5.exe` is the same engine compiled for AMD Ryzen 9000 processors. The launcher uses it where it can run, and shows a **Zen 5 engine** switch there. NVIDIA cards ask for administrator approval once, for its driver setting; declining starts the standard engine.
+The launcher finds your game, suggests a preset for your graphics card, downloads the DLSS files that preset needs and gets the shaders ready. After that it's one Play button.
 
-On the one PC measured so far (Ryzen 7 9800X3D, RTX 5090) neither gave a difference clearly larger than the spread between two runs of the same build. Expect any gain in busy scenes held back by the processor, not where the graphics card is the limit.
+| Preset | What you get | Suggested for |
+| --- | --- | --- |
+| Performance | Highest frame rate, lighter textures | cards under 8 GB |
+| Balanced | Quality upscaling, 2x frames | 8 to 16 GB |
+| High | Series X detail, 2x frames | 20 GB and up |
+| Quality | Native resolution, longer draw distance | anyone with power to spare |
+| High fidelity | DLSS 5 on the light model, 2x frames | 16 GB RTX 50 cards |
+| Ultimate | DLSS 5 at full strength, 4x frames, longest draw distance | 24 GB and up, RTX 50 |
 
-### Visuals
+I've only measured these on an RTX 5090. The other suggestions are my best guess, and I'd like to know where they're wrong.
 
-- **DLSS 5 Neural Rendering with every control.** Model, style, intensity, local tone and structure, skin structure, passes, blend, render scale and split compare, in the game's menu, with a DLSS 5 switch and presets in the launcher. The HDR bridge and its highlight fade are ordinary options, so DLSS 5 works with HDR10 output without editing a file. [Details below](#dlss-5-neural-rendering-experimental).
-- **Up to 4x DLSS frame generation** alongside DLSS 5 and Ray Reconstruction. It looks best from a healthy real frame rate: where fast ground near the camera or headlight light on the road smears, raise the real frame rate with a lighter upscaler mode, or step down from 4x to 3x.
-- **Shadow fixes.** Blocky tiled shadows on NVIDIA cards are fixed with ports of open VODKA pull requests.
-- **Less foliage pop-in while driving.** On a PC whose page file grows on demand, the memory check could keep shader pipelines the game had already drawn from being loaded ahead of time, so leaves appeared late. **Memory check while compiling shaders** in the launcher turns that check off.
-- **Looks in one step.** `Look: cinematic` and `Look: clean` change the style and screen effects on top of whatever is set, and `Original look` returns the game to how it was made to look.
-- **DLSS model choice** (`dlss_preset`) and **Wait for new shaders** (`wait_for_shaders`: objects wait for their shader instead of being skipped until it is ready) as ordinary options.
+## Change it without leaving the game
 
-### In the game
+`F10` opens a menu with nine tabs: presets, display, upscaling, DLSS 5, world, camera, game detail, expert and controls. Draw distance, crowd and traffic density, depth of field, vignette, motion blur and heat haze are all in there. Two one-click looks, cinematic and clean, sit on top of whatever you're running, and *Original look* puts the game back how it was made.
 
-- **`F10` menu in nine tabs:** Presets, Display, Upscale, DLSS 5, World, Camera, Game, Expert and Controls. The Presets tab applies a whole setup at once, including the title's own detail levels.
-- **Hotkeys for the things you compare while playing:**
+| Key | What it does |
+| --- | --- |
+| `F1` | Shows all the keys |
+| `F10` | Opens the menu |
+| `F11` | DLSS 5 on or off |
+| `Ctrl+F11` | Side-by-side comparison |
+| `Shift+F11` | Next DLSS 5 style |
+| `F12` | Frame generation: off, 2x, 3x, 4x |
+| `Shift+F12` | Upscaler quality |
+| `Ctrl+F12` | Next preset |
 
-  | Key | Does |
-  | --- | --- |
-  | `F1` | key card |
-  | `F11` · `Ctrl+F11` · `Shift+F11` | DLSS 5 on or off · side-by-side compare · next look |
-  | `F12` · `Shift+F12` · `Ctrl+F12` | frame generation step · upscaler mode step · preset step |
+You can rebind the `F1`, `F11` and `F12` keys in `hotkeys.ini`.
 
-  Rebind them in `hotkeys.ini` beside `settings.ini` (`action = Ctrl+K`, or `none`).
-- **YouTube in the game.** With [VODKA Tube](https://github.com/ultimatejeeves/vodka-tube), YouTube and YouTube Music play as the car stereo and on the in-game phone, from a browser of your own: `F2` stereo, `F3` phone screen, `F4` the browser window. It needs `vodka-tube.exe` beside `vodka.exe`, which is not in the Moonshine package.
+## Other things I fixed or added
 
-## Getting Moonshine
+- The blocky shadows some NVIDIA cards showed are gone, thanks to fixes from open VODKA pull requests.
+- Leaves and bushes pop in less while you drive. If yours still do, turn off **Memory check while compiling shaders** in the launcher.
+- There's a separate build for Ryzen 9000 processors, plus CPU work ported from [larp-more-better](https://github.com/larp-more-better/larp-more-better). On my PC I couldn't measure a clear gain from either, so don't expect a big jump.
+- [VODKA Tube](https://github.com/ultimatejeeves/vodka-tube) puts YouTube on the car stereo and the in-game phone. It's a separate download.
 
-Download `vodka-win64.zip` and `SHA256SUMS.txt` from this repository's Releases page, check the hash with `Get-FileHash -Algorithm SHA256 .\vodka-win64.zip`, extract the ZIP to a folder of its own and start `vodka-launcher.exe`. There is no installer and no automatic update: a newer build is a newer ZIP.
+## Install
 
-## Built on VODKA
+You need Windows 10 or 11, a recent graphics card and your own copy of the game, build 1.0.2.1. There are no game files here and I can't help you find them.
 
-Moonshine is a GPL-3.0 fork. The compatibility layer, its performance work and most of what is described below are VODKA's, by **skuza** and its contributors; see `LICENSE`, `licenses` and the credits at the end. Problems with a Moonshine build belong with Moonshine, not on VODKA's tracker.
+1. Download the Windows ZIP from [Releases](../../releases).
+2. Extract it into a new folder, away from VODKA or an older Moonshine.
+3. Run `vodka-launcher.exe` and follow the setup.
 
-Everything below is VODKA's own README. It applies to Moonshine too, except where the sections above say otherwise (no installer, no self-update, settings beside the executable).
+Windows may warn you about an unknown publisher, because the programs aren't signed. The SHA-256 of every file is on the release page if you want to check yours. Leave at least 20 GB free for the shader cache. The DLSS 5 presets also download more than 1 GB of NVIDIA files the first time.
+
+Everything stays in that folder, including saves and settings. Moonshine doesn't update itself, so check back here for new builds.
+
+## It's a beta
+
+So far it has run on one PC, with a Ryzen 7 9800X3D and an RTX 5090. Two things you may notice:
+
+- While the **Compiling pipelines** bar is on screen, parts of the world can be missing or black. Water is the obvious one. Wait for the bar to finish.
+- At 3x and 4x frame generation, fast ground and headlights can smear if your real frame rate is low. Drop to 2x or use a faster upscaler setting.
+
+If something breaks, open an issue here and attach the report from **Logs → Copy diagnostics**. Please don't take Moonshine bugs to VODKA. They didn't cause them.
+
+## Credit
+
+Moonshine wouldn't exist without **skuza** and everyone who works on VODKA. They got the game running on PC and made it fast. The full list of people whose work is in here is at the bottom of their README, below.
+
+The licence is GPL-3.0. The source for each build is on its release page.
 
 ---
+
+<details>
+<summary><b>VODKA's README</b>: requirements, command line, Linux, mods, building from source and full credits</summary>
+
+Moonshine has no installer and doesn't update itself. The rest of this applies to both.
 
 # VODKA
 
@@ -365,3 +396,5 @@ VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its ups
 - **Upstream `larpcity/larp`** contributors (GPL-3.0-or-later) provided dozens of ported CPU/GPU/DXR/shader/correctness improvements integrated across `v0.3.0`–`v0.4.0` (including `#930`, `#1017`, `#1092`, `#1127`, `#1140`, `#1400`, `#1403`, `#1418`, `#1432`, `#1436`, `#1437`, `#1444`, `#1447`, `#1459`, `#1465`, `#1477`, `#1526`, `#1549`, `#1585`, `#1640`, `#1679`, `#1684`, `#1700`, `#1712`, `#1713`, `#1716`, `#1717`, `#1719`, `#1735`, `#1755`, `#1769`, `#1774`, `#1818`, `#1820`, `#1837`, `#1860`, `#1864`, `#1874`, `#1965`, `#2458`, `#3096`, `#3121`, `#3145`, `#3251`, `#3531`). [larpcity/larp](https://github.com/larpcity/larp).
 - **GIMZZY** (`GimzzyLarpSrcV3.0.0`, GPL-3.0-or-later) provided the audio crackling fix suite (MMCSS `"Pro Audio"` + `THREAD_PRIORITY_TIME_CRITICAL`, x86_64 MXCSR FTZ+DAZ denormal flushing, 60 ms XMA decoded-ahead lead buffer, pooled XMA/Opus buffers, non-blocking refill, 50 ms dry-hold), RAM/VRAM leak & settle-hitch cures (`drivercache` NVIDIA DXCache working-set trimmer, `sweepfree`, `cardwait`, placed-view shape ring & descriptor normalization), GPU overlap/RT improvements (`sendprep`, `placeline`, `cullfirst`, `LARP_RT_FAST_TRACE`), and `larp-shader` passes (`meshexact`, `interphigh`, `f16native`).
 - **DropItLikeItsHot** (`RicerBoy/DropItLikeItsHot`, GPL-3.0-or-later), **MiniXS** (`Androtim/MiniXS`, GPL-3.0-or-later), and **Boxon** (`CaullenOmdahl/Boxon`, GPL-3.0-or-later) provided `LARP_FILLED_LEVELS` (`#764`), the `descriptor::remake` / `with_host_or_pending` fixes (`#469`/`#471`), 64-way address-striped `watch.rs` + 4 KiB dirty tracking + 2 MiB `cold_skip` + hybrid `frame.rs` spin-sleep + dynamic MMCSS `"Games"` worker boost (`MiniXS #482`).
+
+</details>
