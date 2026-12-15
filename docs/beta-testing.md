@@ -34,6 +34,9 @@ Send it to the person who gave you the build. Please do not take Moonshine probl
 - Frame generation at 3x and 4x can smear fast ground near the camera and headlight light on the road when the real frame rate is low. Try 2x, or a faster upscaler mode.
 - The game itself aims for 60 frames a second at most. Frame generation adds pictures on top of that.
 - The first start after a change of engine or graphics driver is slower while shaders are made again.
+- While the **Compiling pipelines** bar is at the top of the screen, things can be missing or black (water, for one). Give it a moment; report what is still wrong once the bar is gone.
+- Setting up the Ultimate look downloads more than 1 GB. Keep 20 GB or more free on the drive with the shader cache, and some on C: for the page file Windows grows while the game runs.
+- The game pauses its controls and frame generation while another window is in front.
 - There is no automatic update. A newer build is a newer ZIP.
 - YouTube in the game needs `vodka-tube.exe`, which is not in the ZIP.
 

@@ -18,6 +18,13 @@
   gap: 8px;
 }
 
+/* Six cards (an RTX 50 PC) that do not fit in one row: three and three, not five and one. */
+@media (min-width: 620px) and (max-width: 1159px) {
+  .preset-cards:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .preset-card {
   display: flex;
   flex-direction: column;
