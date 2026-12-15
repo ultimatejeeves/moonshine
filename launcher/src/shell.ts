@@ -679,9 +679,9 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="Moonshine, ${tx('built on VODKA')}">
+          <div class="wordmark" data-tauri-drag-region aria-label="Moonshine, ${tx('distilled with VODKA')}">
             <span class="wordmark-name" data-tauri-drag-region>Moonshine</span>
-            <span class="wordmark-by" data-tauri-drag-region>${tx('built on VODKA')}</span>
+            <span class="wordmark-by" data-tauri-drag-region>${tx('distilled with VODKA')}</span>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
@@ -699,9 +699,9 @@ function mountShell(): void {
           </nav>
           <div class="rail-footer">
             <div class="rail-links">
-              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support the author of VODKA, the project Moonshine is built on')}">
+              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support Moonshine on Ko-fi')}">
                 <span class="rail-link-icon">${icons.kofi}</span>
-                <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('The project this is built on')}</small></span>
+                <span class="rail-link-text"><strong>${tx('Support Moonshine')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
               </button>
             </div>
             ${updateMenu()}

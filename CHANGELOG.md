@@ -1,5 +1,14 @@
 # Changelog
 
+## Moonshine 0.7.5 beta 1
+
+- Based on VODKA v0.7.5 (from v0.7.3), with Moonshine's launcher, F10 menu, hotkeys, DLSS 5 controls and shadow fixes kept.
+- Processor work ported from larp-more-better v0.5.2. `LARP_PSO_CACHE`, `LARP_CAS_TO_LOCK_ADD`, `LARP_DIV4_PATCH`, `LARP_FAST_TANF`, `LARP_FAST_SCAN_4DA9EC0`, `LARP_TLS_ELIDE` and `LARP_TLS_KEEP_INDEX` turn the parts off with `0`.
+- `vodka-znver5.exe`: the engine compiled for AMD Ryzen 9000, with a **Zen 5 engine** switch in the launcher where it can run.
+- What to try and how to report it: `docs/beta-testing.md`.
+
+The entries below are VODKA's own.
+
 ## 0.7.5 - 1-click Reflex 2 Frame Warp runtime installer
 
 **Upgrading from v0.7.2, v0.7.3, or v0.7.4?** Keep your existing shader cache. v0.7.5 preserves **100% of existing CPU VSH5 shader translations and cached PSO blobs** with **zero full shader rebuild**.
@@ -628,7 +637,7 @@ Drop-in update over `v0.4.13` with **zero shader-cache or PSO-cache invalidation
 
 - **Borderless fullscreen keeps the picture's shape (PR #22 by @SixEyedVixen):** on monitors that are not 16:9 (16:10 such as 2560x1600 or 1920x1200, ultrawide such as 3440x1440), borderless mode no longer stretches the 16:9 picture. The game window is sized to the picture and centred, with black bars over the rest of the monitor; the bars hide when the game is minimized and follow the window to another monitor or after a display or scaling change. 16:9 monitors behave as before. `LARP_BORDERLESS_STRETCH=1` brings back the stretched picture. Not applied under Wine.
 - **Launcher:** new **Join Fluxer** (VODKA community server) and **Support VODKA** (Ko-fi) buttons at the bottom of the sidebar, above the version card. They open in your default browser.
-- **README:** links to the [VODKA Fluxer server](https://fluxer.gg/KWtkSeP9) and [Ko-fi](https://ko-fi.com/skuza).
+- **README:** links to the [VODKA Fluxer server](https://fluxer.gg/KWtkSeP9) and Ko-fi.
 
 ## 0.4.7 — AMD RX 9070 XT `amdxc64.dll` Crash Fix, Async Opus/DSP Audio Crackling Cure, O(1) XMA Cursor & Fixed Launcher Crash Log Reader
 

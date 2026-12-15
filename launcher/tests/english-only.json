@@ -14,10 +14,6 @@
   "Frame generation {0}",
   "fast model",
   "main model, full strength",
-  "built on VODKA",
-  "Support the author of VODKA, the project Moonshine is built on",
-  "Support VODKA",
-  "The project this is built on",
   "Moonshine does not update itself. Get a newer build from where you got this one.",
   "Moonshine",
   "Night sky and moonlight",
@@ -58,5 +54,6 @@
   "Output size: {0}, your display.",
   "Zen 5 engine",
   "The engine compiled for your Ryzen 9000 processor.",
-  "Runs the version of the game engine compiled for Ryzen 9000 processors. Turn off to use the standard version. Switching makes the next start slower once."
+  "Runs the version of the game engine compiled for Ryzen 9000 processors. Turn off to use the standard version. Switching makes the next start slower once.",
+  "distilled with VODKA"
 ]

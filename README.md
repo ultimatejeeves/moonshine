@@ -1,8 +1,12 @@
 # Moonshine
 
+*distilled with VODKA*
+
+**[☕ Support Moonshine on Ko-fi](https://ko-fi.com/imightbebruce)**
+
 Moonshine is an edition of [VODKA](https://github.com/skuza-oss/vodka), the Xbox Series compatibility layer by **skuza**. VODKA's work is making the game run fast and stable on a PC. Moonshine keeps all of that, takes VODKA's performance work as it lands, and spends its own effort on two things: **how the game looks** and **how it feels to set up and play**.
 
-The current build is based on VODKA v0.7.3. File names (`vodka.exe`, `vodka-launcher.exe`) and `LARP_*` variables keep their VODKA names.
+The current build is based on VODKA v0.7.5 and is a **beta**: [what to try and how to report it](docs/beta-testing.md). File names (`vodka.exe`, `vodka-launcher.exe`) and `LARP_*` variables keep their VODKA names.
 
 ## What Moonshine adds
 
@@ -24,6 +28,13 @@ The current build is based on VODKA v0.7.3. File names (`vodka.exe`, `vodka-laun
   The two DLSS 5 presets are shown on RTX 50 cards only, where DLSS 5 runs. The suggestions for cards other than the RTX 5090 are estimates and have not been measured on those cards.
 - **Starts at your display's size.** A new setup uses the main display's own resolution when it is below 4K, instead of a fixed 1080p or 4K; the Resolution list marks that size.
 - **Its own look, and self-contained.** The Moonshine theme (night sky and moonlight) in the launcher and the in-game panels. Settings, saves and caches stay in the extracted folder. Moonshine does not update itself.
+
+### Performance
+
+- **Processor work ported from [larp-more-better](https://github.com/larp-more-better/larp-more-better)** (GPL-3.0): a cache in front of the game's pipeline lookups, atomic adds in place of retry loops, and thread data read natively where that is safe. Each has its own switch.
+- **A Zen 5 engine.** `vodka-znver5.exe` is the same engine compiled for AMD Ryzen 9000 processors. The launcher uses it where it can run, and shows a **Zen 5 engine** switch there. NVIDIA cards ask for administrator approval once, for its driver setting; declining starts the standard engine.
+
+On the one PC measured so far (Ryzen 7 9800X3D, RTX 5090) neither gave a difference clearly larger than the spread between two runs of the same build. Expect any gain in busy scenes held back by the processor, not where the graphics card is the limit.
 
 ### Visuals
 
@@ -54,7 +65,7 @@ Download `vodka-win64.zip` and `SHA256SUMS.txt` from this repository's Releases 
 
 ## Built on VODKA
 
-Moonshine is a GPL-3.0 fork. The compatibility layer, its performance work and most of what is described below are VODKA's, by skuza and its contributors; see `LICENSE`, `licenses` and the credits at the end. Problems with a Moonshine build belong with Moonshine, not on VODKA's tracker.
+Moonshine is a GPL-3.0 fork. The compatibility layer, its performance work and most of what is described below are VODKA's, by **skuza** and its contributors; see `LICENSE`, `licenses` and the credits at the end. Problems with a Moonshine build belong with Moonshine, not on VODKA's tracker.
 
 Everything below is VODKA's own README. It applies to Moonshine too, except where the sections above say otherwise (no installer, no self-update, settings beside the executable).
 
@@ -62,7 +73,7 @@ Everything below is VODKA's own README. It applies to Moonshine too, except wher
 
 # VODKA
 
-**[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)** · **[☕ Support on Ko-fi](https://ko-fi.com/skuza)**
+**[💬 Join VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)**
 
 VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`, an Xbox Series compatibility layer. It runs the title from a copy you supply and focuses on pushing rendered frame rates, VRAM stability, and effortless PC setup.
 
@@ -71,7 +82,6 @@ VODKA (by **skuza**) is a high-performance standalone Windows x64 fork of `larp`
 ## Community & support
 
 - Chat, help and news: [VODKA on Fluxer](https://fluxer.gg/KWtkSeP9)
-- Support development: [Ko-fi](https://ko-fi.com/skuza)
 - Mirror (code and releases, used by the launcher when GitHub is down): [git.gtahub.st/skuza/vodka](https://git.gtahub.st/skuza/vodka)
 
 ## Requirements
@@ -335,6 +345,7 @@ The script builds `vodka.exe` with `-C target-cpu=x86-64-v3` and bundles it with
 
 VODKA is licensed under **GPL-3.0-or-later**. Third-party source retains its upstream notices. Publish each binary release alongside equivalent access to the complete corresponding source for that exact build at no additional charge, including its build scripts, shader sources, and launcher sources when applicable. See [LICENSE](LICENSE) and [GPLv3 section 6](https://www.gnu.org/licenses/gpl-3.0.html#section6).
 
+- **[larp-more-better](https://github.com/larp-more-better/larp-more-better)** and its contributors (GPL-3.0) wrote the title code optimizations and the native thread data loads that Moonshine ports from v0.5.2 (`apps/larp/src/rage_opt.rs`, `crates/larp-loader/src/tls.rs`), and had the idea of a Zen 5 build.
 - **VIctory**, by Marvisak and contributors, provides the original Xbox Series compatibility layer. [VIctory](https://github.com/Marvisak/VIctory).
 - **XCL**, by ivall and contributors, served as a reference for title behavior. The resulting fixes were written in VIctory's code. [XCL](https://github.com/ivall/xcl).
 - **[@frizzynero](https://github.com/nerofrizzy)** (GitHub nerofrizzy) contributed the ideas and implementation behind the shader cache write fallback and opt-in sun-shadow tile packing adapted from [Whiskey v0.1.1](https://github.com/nerofrizzy/Whiskey/releases/tag/v0.1.1).

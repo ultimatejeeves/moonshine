@@ -1,1 +1,0 @@
-# No input: the game stays at its first screen (for a cache warm-up).
