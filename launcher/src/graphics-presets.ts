@@ -27,6 +27,8 @@ const profiles: Profile[] = (() => {
   return [
   { id: 'performance', label: 'Performance', blurb: 'Highest frame rate', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
   { id: 'balanced', label: 'Balanced', blurb: 'The everyday choice', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
+  // The step up for 12 to 16 GB cards (RTX 4070 Ti class): the Series X profile's detail without Quality's native-size cost.
+  { id: 'high', label: 'High', blurb: 'Series X detail, upscaled', console: 'series-x', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
   { id: 'quality', label: 'Quality', blurb: 'Native resolution, more detail', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
   {
     id: 'fidelity', label: 'High fidelity', blurb: 'DLSS 5 on its fast model', console: 'series-x', mode: 'quality', texture: 'full', draw: '125%', density: '100%', blur: 'default',
@@ -66,9 +68,15 @@ function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
   return { launch: nvidia ? { useMfgUnlocker: true } : {}, settings }
 }
 
+/** DLSS 5's NVIDIA-signed model loads on RTX 50 cards only: its presets are offered, and suggested, there alone. */
+function runsDlss5(): boolean {
+  return isNvidiaGpu() && /RTX\s*50\d0/i.test(state.hardware?.gpu ?? '')
+}
+
 function graphicsPresets() {
   const nvidia = isNvidiaGpu()
-  return profiles.filter(profile => nvidia || !profile.nr).map(profile => {
+  const dlss5 = runsDlss5()
+  return profiles.filter(profile => dlss5 || !profile.nr).map(profile => {
     const { launch, settings } = upscalingPreset(nvidia, profile.mode)
     launch.console = profile.console
     Object.assign(settings, {
@@ -105,12 +113,12 @@ function graphicsPresets() {
 function suggestedPreset(): string | null {
   if (state.hardwarePending || !state.hardware) return null
   const gb = (state.hardware.vramBytes ?? 0) / 2 ** 30
-  // DLSS 5's signed model runs on RTX 50 cards only, and its full-strength model is heavy.
-  if (isNvidiaGpu() && /RTX\s*50\d0/i.test(state.hardware.gpu ?? '')) {
-    return gb >= 23 ? 'ultimate' : gb >= 15 ? 'fidelity' : 'balanced'
-  }
+  // DLSS 5's full-strength model is heavy: only the largest card starts on it.
+  if (runsDlss5()) return gb >= 23 ? 'ultimate' : gb >= 15 ? 'fidelity' : 'balanced'
   if (gb > 0 && gb < 7.5) return 'performance'
-  return 'balanced'
+  // Frame generation needs a real frame rate to work from, so a 12 to 16 GB card (RTX 4070 Ti class) starts on
+  // Balanced with High as its step up; only a 20 GB or larger card starts on the Series X profile.
+  return gb >= 19 ? 'high' : 'balanced'
 }
 
 /** The presets as cards: on the home screen and as a step of the first-run setup. */
@@ -216,4 +224,4 @@ function applyBestPreset(): void {
   views.refreshSettingsViewPreservingFocus()
 }
 
-export { applyBestPreset, applyGraphicsPreset, graphicsPresets, launchSummary, matchesPreset, renderPresetRow, suggestedPreset, presetOverrides, upscalingPresetLabel }
+export { applyBestPreset, applyGraphicsPreset, graphicsPresets, launchSummary, matchesPreset, renderPresetRow, runsDlss5, suggestedPreset, presetOverrides, upscalingPresetLabel }

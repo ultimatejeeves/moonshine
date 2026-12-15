@@ -124,8 +124,17 @@ fn load_when_available(state: &Launcher, waiting: impl FnOnce()) -> Reply<Bootst
 }
 
 #[tauri::command]
-async fn hardware_info() -> Reply<hardware::Hardware> {
-    async_runtime::spawn_blocking(hardware::detect).await.map_err(|e|e.to_string())
+async fn hardware_info(app: tauri::AppHandle) -> Reply<hardware::Hardware> {
+    let display = app
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|monitor| [monitor.size().width, monitor.size().height]);
+    let mut hardware = async_runtime::spawn_blocking(hardware::detect)
+        .await
+        .map_err(|e| e.to_string())?;
+    hardware.display = display;
+    Ok(hardware)
 }
 
 #[tauri::command]

@@ -53,7 +53,7 @@ import {
 } from './palette'
 import { changePath, pickPath, refreshReady } from './paths'
 import { refreshSettings, saveConfig, saveTitleSetting } from './persistence'
-import { el, formatTimestamp } from './render'
+import { adoptDisplayResolution, el, formatTimestamp } from './render'
 import { beginPreparation, finishPreparation } from './preparation'
 import { applyUiScale, writeUiScale } from './scale'
 import {
@@ -536,6 +536,7 @@ async function main(): Promise<void> {
 async function detectHardware(): Promise<void> {
   try {
     state.hardware = await invoke<Hardware>('hardware_info')
+    adoptDisplayResolution()
   } finally {
     state.hardwarePending = false
     if (state.tab === 'Play') {

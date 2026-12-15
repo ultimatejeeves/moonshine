@@ -40,7 +40,7 @@ function fixture() {
     },
     invoke(cmd, args) { calls.push([cmd, args]) },
     // The look and extras steps are open at any point and never hold the other steps up.
-    renderPresetRow: () => ({ hint: 'Custom mix', control: '<div class="preset-cards"></div>' }),
+    renderPresetRow: () => ({ hint: 'Custom mix', control: '<div class="preset-cards"></div>' }), displayResolution: () => null,
     selectedRuntimes: () => ({ pending: [], recommended: [{ id: 'sdl', title: 'SDL', status: 'Verified' }] }), runtimesChecked: true,
   }
   script.runInNewContext(state)

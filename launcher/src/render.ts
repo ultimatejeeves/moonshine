@@ -333,13 +333,35 @@ function defaultResolutionLabel(): string {
     : t('Default ({0} · {1})', '3840×2160', 'Series X')
 }
 
+/** The output size that is the main display's own, where the game offers that size. */
+function displayResolution(): string | null {
+  const [width, height] = state.hardware?.display ?? []
+  if (!width || !height) return null
+  const size = `${width}x${height}`
+  return state.definitions.get('resolution')?.choices.includes(size) ? size : null
+}
+
+/**
+ * A new setup starts at the main display's size instead of the console profile's (1080p on Series S, 4K on
+ * Series X, whatever the monitor). A 4K display keeps the profile's size: Series X's is 4K already, and
+ * Series S stays at its lighter 1080p, which a 4K panel shows at an even 2x.
+ */
+function adoptDisplayResolution(): void {
+  if (!state.boot?.firstRun || state.config?.launch.resolution !== 'default') return
+  const size = displayResolution()
+  if (!size) return
+  const [width, height] = size.split('x').map(Number)
+  if (width * height >= 3840 * 2160) return
+  state.config.launch.resolution = size
+}
+
 function renderResolutionSelectHtml(id: string): string {
   const resDef = state.definitions.get('resolution')
   const choices = resDef?.choices ?? ['1280x720', '1600x900', '1920x1080', '2560x1440', '3840x2160']
   const current = state.config.launch.resolution
   const opts: [string, string][] = [
     ['default', state.boot?.platform?.runnerChoices.length ? t('Inherit') : defaultResolutionLabel()],
-    ...choices.map(c => [c, formatChoiceLabel(c)] as [string, string]),
+    ...choices.map(c => [c, c === displayResolution() ? t('{0} · your display', formatChoiceLabel(c)) : formatChoiceLabel(c)] as [string, string]),
   ]
   return `
     <div class="select-wrap">
@@ -656,9 +678,11 @@ function focusPath(key: string): void {
 }
 
 export {
+  adoptDisplayResolution,
   baseName,
   compactGpuName,
   displayChoice,
+  displayResolution,
   dlssFgStackState,
   el,
   focusPath,

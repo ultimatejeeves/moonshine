@@ -7,7 +7,8 @@ import { ShaderStats } from '../src/shaderStats.ts'
 import { launcherScript, statements } from './launcher-source.mjs'
 
 // Exercise the actual page logic, mocking only the host, storage and queues.
-const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGraphicsPreset', 'applyBestPreset', 'applyPreset', 'presetOverrides', 'upscalingPreset', 'graphicsPresets',
+const names = ['getFieldDimState', 'runAction', 'upscalingPresetLabel', 'applyGraphicsPreset', 'applyBestPreset', 'applyPreset', 'presetOverrides', 'upscalingPreset', 'graphicsPresets', 'runsDlss5', 'suggestedPreset',
+  'displayResolution', 'adoptDisplayResolution', 'renderResolutionSelectHtml', 'defaultResolutionLabel', 'isSeriesS',
   'showFirstRun', 'requiredSetupFailure', 'firstRunReady', 'firstRunPlayHint', 'firstRunSubtitle',
   'matchesPreset', 'graphicsSnapshot', 'settingValue', 'formatChoiceLabel', 'beginPreparation', 'finishPreparation',
   'setPlayWhenDone', 'playWhenDone', 'preparationInputs', 'preparationPaths', 'shadersReady', 'isPlaying',
@@ -20,7 +21,7 @@ const parts = statements.filter(node =>
 assert.equal(parts.length, names.length + variables.length)
 const script = launcherScript(parts.map(node => node.getText().replace(/^export /, '')).join('\n'))
 
-function fixture(nvidia = true) {
+function fixture(nvidia = true, gpu = nvidia ? 'NVIDIA GeForce RTX 5090' : 'AMD Radeon RX 9070 XT', vramGb = nvidia ? 32 : 16) {
   const elements = {}
   const writes = []
   const state = {
@@ -29,6 +30,7 @@ function fixture(nvidia = true) {
     config: { launch: { console: 'series-s', resolution: '1920x1080' }, paths: { cacheDir: 'cache' } },
     shaderStats: new ShaderStats(), telemetry: { startedAt: 1000 }, Date: { now: () => 11000 },
     setupChecks: [], selectedRuntimes: () => ({ pending: [], recommended: [] }),
+    hardware: { gpu, vramBytes: vramGb * 2 ** 30 }, formatBytes: bytes => `${bytes} B`,
     isNvidiaGpu: () => nvidia, compactGpuName: () => 'GPU', refreshSettingsViewPreservingFocus() {},
     el: id => elements[id], icons: { play: 'play', stop: 'stop' }, esc: String, tx: String,
     t: (key, ...values) => key.replace(/\{(\d+)\}/g, (_, index) => values[index]),
@@ -45,7 +47,7 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
     const s = fixture(nvidia)
     for (const [id, mode, draw, density] of [
       ['performance', 'performance', '80%', '65%'], ['balanced', 'quality', '100%', '100%'],
-      ['quality', 'native', '125%', '100%'],
+      ['high', 'quality', '100%', '100%'], ['quality', 'native', '125%', '100%'],
     ]) {
       s.applyGraphicsPreset(id)
       const [config, batch] = s.writes.splice(0)
@@ -60,7 +62,7 @@ test('presets use one batch, preserve resolution and cap, and describe actual GP
       assert.equal(batch.traffic_density, density)
       assert.equal(batch.reflex, nvidia ? 'on' : undefined)
       assert.equal(s.config.launch.useMfgUnlocker, nvidia ? true : undefined)
-      assert.equal(s.config.launch.console, id === 'quality' ? 'series-x' : 'series-s')
+      assert.equal(s.config.launch.console, id === 'quality' || id === 'high' ? 'series-x' : 'series-s')
       assert.equal(s.config.launch.resolution, '1920x1080')
       assert.equal(s.values.frame_rate, '40')
       const selected = s.graphicsPresets().find(s.matchesPreset)
@@ -280,9 +282,9 @@ test('N05 presets describe, write and match the effective values with pinned fra
   }
 })
 
-test('DLSS 5 presets are offered on NVIDIA cards only and leaving one turns DLSS 5 off', () => {
+test('DLSS 5 presets are offered on RTX 50 cards only and leaving one turns DLSS 5 off', () => {
   const s = fixture()
-  assert.equal(s.graphicsPresets().map(p => p.id).join(), 'performance,balanced,quality,fidelity,ultimate')
+  assert.equal(s.graphicsPresets().map(p => p.id).join(), 'performance,balanced,high,quality,fidelity,ultimate')
   s.applyGraphicsPreset('ultimate')
   assert.equal(s.values.dlss_nr, 'on')
   assert.equal(s.values.dlss_nr_preset, 'A (main)')
@@ -297,7 +299,67 @@ test('DLSS 5 presets are offered on NVIDIA cards only and leaving one turns DLSS
   assert.equal(s.values.frame_generation, '2x')
   assert.equal(s.graphicsPresets().find(s.matchesPreset).id, 'balanced')
   const other = fixture(false)
-  assert.equal(other.graphicsPresets().map(p => p.id).join(), 'performance,balanced,quality')
+  assert.equal(other.graphicsPresets().map(p => p.id).join(), 'performance,balanced,high,quality')
   other.applyGraphicsPreset('balanced')
   assert.equal(other.values.dlss_nr, undefined)
+  // An RTX 40 card cannot load DLSS 5's signed model: no card offers it, and every preset still says it is off.
+  const rtx40 = fixture(true, 'NVIDIA GeForce RTX 4070 Ti SUPER', 16)
+  assert.equal(rtx40.graphicsPresets().map(p => p.id).join(), 'performance,balanced,high,quality')
+  rtx40.applyGraphicsPreset('high')
+  assert.equal(rtx40.values.dlss_nr, 'off')
+  assert.equal(rtx40.values.frame_generation, '2x')
+  assert.equal(rtx40.values.upscaler_mode, 'quality')
+  assert.equal(rtx40.config.launch.console, 'series-x')
+  assert.equal(rtx40.config.launch.useMfgUnlocker, true)
+})
+
+test('the suggested preset follows the card: DLSS 5 on RTX 50 only, Series X from 20 GB', () => {
+  for (const [nvidia, gpu, gb, want] of [
+    [true, 'NVIDIA GeForce RTX 5090', 31.5, 'ultimate'], [true, 'NVIDIA GeForce RTX 5080', 15.9, 'fidelity'],
+    [true, 'NVIDIA GeForce RTX 5070', 11.9, 'balanced'], [true, 'NVIDIA GeForce RTX 4090', 23.9, 'high'],
+    [true, 'NVIDIA GeForce RTX 4070 Ti SUPER', 15.9, 'balanced'], [true, 'NVIDIA GeForce RTX 4070 Ti', 11.9, 'balanced'],
+    [true, 'NVIDIA GeForce RTX 3060 Ti', 7.9, 'balanced'], [true, 'NVIDIA GeForce GTX 1660', 5.9, 'performance'],
+    [false, 'AMD Radeon RX 7900 XTX', 23.9, 'high'], [false, 'AMD Radeon RX 9070 XT', 15.9, 'balanced'],
+  ]) {
+    const s = fixture(nvidia, gpu, gb)
+    assert.equal(s.suggestedPreset(), want, gpu)
+    assert.ok(s.graphicsPresets().some(p => p.id === want), gpu)
+  }
+  const pending = fixture()
+  pending.hardwarePending = true
+  assert.equal(pending.suggestedPreset(), null)
+})
+
+test('a new setup starts at the main display size below 4K, and the size list marks the display', () => {
+  const sizes = ['3840x2160', '3440x1440', '2560x1440', '1920x1080', '1280x720']
+  const setup = (display, { firstRun = true, resolution = 'default' } = {}) => {
+    const s = fixture(true, 'NVIDIA GeForce RTX 4070 Ti', 12)
+    s.definitions = new Map([['resolution', { choices: sizes }]])
+    s.boot = { firstRun }
+    s.icons.chevron = ''
+    s.hardware.display = display
+    s.config.launch.resolution = resolution
+    return s
+  }
+  for (const [display, want] of [
+    [[2560, 1440], '2560x1440'], [[3440, 1440], '3440x1440'], [[1920, 1080], '1920x1080'],
+    // A 4K display keeps the console profile's own size, and so does one the game has no size for.
+    [[3840, 2160], 'default'], [[3120, 1440], 'default'], [null, 'default'],
+  ]) {
+    const s = setup(display)
+    s.adoptDisplayResolution()
+    assert.equal(s.config.launch.resolution, want, String(display))
+  }
+  // Never on an existing install, and never over a size the player chose.
+  const existing = setup([2560, 1440], { firstRun: false })
+  existing.adoptDisplayResolution()
+  assert.equal(existing.config.launch.resolution, 'default')
+  const chosen = setup([2560, 1440], { resolution: '1920x1080' })
+  chosen.adoptDisplayResolution()
+  assert.equal(chosen.config.launch.resolution, '1920x1080')
+
+  const html = setup([2560, 1440]).renderResolutionSelectHtml('quick-resolution')
+  assert.match(html, /<option value="2560x1440">2560×1440 · your display<\/option>/)
+  assert.equal(html.match(/your display/g).length, 1)
+  assert.doesNotMatch(setup([3120, 1440]).renderResolutionSelectHtml('quick-resolution'), /your display/)
 })

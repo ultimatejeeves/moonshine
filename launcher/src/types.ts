@@ -170,6 +170,8 @@ export interface Hardware {
   gpu: string | null
   vendorId: number | null
   vramBytes: number | null
+  /** The main display's size in real pixels. */
+  display?: [number, number] | null
   logicalCores: number
   os: string
 }

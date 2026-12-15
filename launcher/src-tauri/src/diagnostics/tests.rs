@@ -5,6 +5,7 @@ fn hardware_fixture() -> hardware::Hardware {
     hardware::Hardware {
         os: "Test OS".into(),
         driver: Some("UMD 32.0.15.7216".into()),
+        display: None,
         gpu: Some("Test GPU".into()),
         vendor_id: None,
         vram_bytes: Some(8 << 30),

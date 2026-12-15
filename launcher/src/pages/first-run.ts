@@ -7,7 +7,7 @@ import { renderNoticeActions, setNotice } from '../feedback'
 import { t } from '../i18n'
 import { saveConfig } from '../persistence'
 import { shadersReady } from '../preparation'
-import { el, isBusyProcess, selectedRuntimes, tx } from '../render'
+import { displayResolution, el, isBusyProcess, selectedRuntimes, tx } from '../render'
 import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
@@ -179,8 +179,10 @@ function lookStep(): string {
   const hint = preset.suggested && !preset.current
     ? tx('Suggested for your graphics card: {0}. Pick any card; you can change it any time.', t(preset.suggested.label))
     : esc(preset.hint)
+  const size = displayResolution()
+  const output = size && size === state.config.launch.resolution ? ` ${tx('Output size: {0}, your display.', size.replace('x', '×'))}` : ''
   return step(3, preset.current ? 'done' : 'open', title,
-    `${preset.control}<div class="setup-look-foot"><small>${hint}</small>${suggested}</div>`)
+    `${preset.control}<div class="setup-look-foot"><small>${hint}${output}</small>${suggested}</div>`)
 }
 
 function extrasStep(): string {

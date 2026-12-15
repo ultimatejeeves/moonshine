@@ -70,6 +70,7 @@ pub fn detect() -> Hardware {
     let adapter = adapter.map(|(_, desc)| desc);
     Hardware {
         driver,
+        display: None,
         gpu: adapter.as_ref().map(|desc| {
             String::from_utf16_lossy(&desc.Description)
                 .trim_end_matches('\0')

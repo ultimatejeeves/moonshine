@@ -112,6 +112,7 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
         logical_cores: 4,
         os: "linux".into(),
         driver: None,
+        display: None,
     };
     describe(&mut hw, root, "");
     assert!(hw.gpu.is_none());
@@ -140,6 +141,7 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
 fn probe() -> (Hardware, usize) {
     let mut hardware = Hardware {
         driver: None,
+        display: None,
         gpu: None,
         vendor_id: None,
         vram_bytes: None,
@@ -206,6 +208,7 @@ fn vram_is_correlated_by_pci_address() {
         logical_cores: 1,
         os: String::new(),
         driver: None,
+        display: None,
     };
     assert_eq!(
         describe(

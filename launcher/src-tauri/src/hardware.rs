@@ -12,6 +12,10 @@ pub struct Hardware {
     pub logical_cores: usize,
     pub os: String,
     pub driver: Option<String>,
+    /// The main display's size in real pixels, which the game's borderless
+    /// window fills. Filled in by the `hardware_info` command alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub display: Option<[u32; 2]>,
 }
 
 #[cfg(test)]
@@ -36,6 +40,7 @@ mod tests {
                 logical_cores: 8,
                 os: "Windows".into(),
                 driver: None,
+                display: None,
             };
             let json = serde_json::to_value(hardware).unwrap();
             assert_eq!(json["gpu"].as_str(), name);
