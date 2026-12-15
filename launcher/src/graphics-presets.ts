@@ -11,11 +11,41 @@ type GraphicsPreset = {
   settings: Values
 }
 
-const profiles = [
+type Profile = {
+  id: string; label: string; console: string; mode: string; texture: string; draw: string; density: string; blur: string
+  /** DLSS 5 presets, NVIDIA only: its options, the generated frames and what the hint calls its model. */
+  nr?: { settings: Values; frames: string; model: string }
+}
+
+const profiles: Profile[] = (() => {
+  // The DLSS 5 options the two presets below share; the same values as the F10 menu's presets of these names.
+  const dlss5 = {
+    ray_reconstruction: 'on', dlss_nr: 'on', dlss_nr_style: 'natural', dlss_nr_skin_structure: '0.5',
+    dlss_nr_blend: 'direct', dlss_nr_passes: '1x', dlss_nr_hdr_bridge: 'on', dlss_nr_hdr_fade: '1-2',
+  }
+  return [
   { id: 'performance', label: 'Performance', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
   { id: 'balanced', label: 'Balanced', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
   { id: 'quality', label: 'Quality', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
-]
+  {
+    id: 'fidelity', label: 'High fidelity', console: 'series-x', mode: 'quality', texture: 'full', draw: '125%', density: '100%', blur: 'default',
+    nr: {
+      frames: '2x', model: 'fast model',
+      settings: { ...dlss5, dlss_nr_preset: 'B (fast)', dlss_nr_intensity: '1.0', dlss_nr_local_structure: '0.8', dlss_nr_scale: '0.67' },
+    },
+  },
+  {
+    id: 'ultimate', label: 'Ultimate', console: 'series-x', mode: 'quality', texture: 'full', draw: '150%', density: '100%', blur: 'default',
+    nr: {
+      frames: '4x', model: 'main model, full strength',
+      settings: {
+        ...dlss5, dlss_nr_preset: 'A (main)', dlss_nr_intensity: '2.0', dlss_nr_local_structure: '1.0', dlss_nr_scale: '0.75',
+        upscaler_sharpening: '0.4',
+      },
+    },
+  },
+  ]
+})()
 
 function presetOverrides(): [string, string][] {
   const pins = state.config.linux?.pins
@@ -37,13 +67,23 @@ function upscalingPreset(nvidia: boolean, mode: string): GraphicsPreset {
 
 function graphicsPresets() {
   const nvidia = isNvidiaGpu()
-  return profiles.map(profile => {
+  return profiles.filter(profile => nvidia || !profile.nr).map(profile => {
     const { launch, settings } = upscalingPreset(nvidia, profile.mode)
     launch.console = profile.console
     Object.assign(settings, {
       texture_detail: profile.texture, draw_scale: profile.draw, crowd_density: profile.density,
       traffic_density: profile.density, motion_blur: profile.blur, depth_of_field: profile.blur,
     })
+    // On an NVIDIA card every preset says whether DLSS 5 runs, so leaving a DLSS 5 preset turns it off.
+    if (nvidia) Object.assign(settings, profile.nr?.settings ?? { dlss_nr: 'off' })
+    if (profile.nr) {
+      if ('frame_generation' in settings) settings.frame_generation = profile.nr.frames
+      const description = [
+        'Series X', t('DLSS Quality + Ray Reconstruction'), t('DLSS 5 {0}', t(profile.nr.model)),
+        t('Frame generation {0}', profile.nr.frames.replace('x', '×')), t('Draw distance {0}', profile.draw),
+      ].join(' · ')
+      return { id: profile.id, label: profile.label, description, launch, settings }
+    }
     const mode = profile.mode === 'native' && !nvidia ? t('Native') : formatChoiceLabel(profile.mode)
     const description = [
       profile.console === 'series-s' ? 'Series S' : 'Series X',
