@@ -28,11 +28,12 @@ include!(concat!(env!("OUT_DIR"), "/shipped_shaders.rs"));
 
 pub(crate) const SHADOW_OD: &str = "nvidia-od/191ecaed66eea3b1.compute.dxil";
 
-// The published v0.7.2 pack is unchanged in v0.7.3. Pin one digest over
+// Moonshine's pack: upstream's v0.7.3 pack with this edition's shadow shaders and
+// 191ecaed66eea3b1.compute retired. Pin one digest over
 // the sorted release manifest (name, NUL, binary SHA-256), including the
 // guarded variant. Regenerate with bundled_shader_fingerprint when shipping
 // changed replacements. Launcher-only builds never read Cargo's DXC outputs.
-const SHADER_PACK_SHA256: &str = "0fa6e8f72eff21e413135767c7817a0e5c7a4218c5299b8c17e45dd4eca0fbd5";
+const SHADER_PACK_SHA256: &str = "96534525df81bef35720774f8df92f2db96f1974ff1294bfa7c486d82b0cd77c";
 
 fn shader_fingerprint(dir: &Path, names: &[&str]) -> Result<String> {
     use sha2::{Digest, Sha256};
@@ -55,7 +56,10 @@ fn shader_fingerprint(dir: &Path, names: &[&str]) -> Result<String> {
 
 fn bundled_fingerprint(dir: &Path) -> Result<String> {
     let mut names = RELEASE_SHADERS.to_vec();
-    names.push(SHADOW_OD);
+    // The RTX 50 variant ships only with its base shader, which this edition retires.
+    if RELEASE_SHADERS.contains(&"191ecaed66eea3b1.compute.dxil") {
+        names.push(SHADOW_OD);
+    }
     names.sort_unstable();
     shader_fingerprint(dir, &names)
 }
@@ -694,7 +698,10 @@ mod shared_tests {
         assert_eq!(check.status, Status::Bad);
         assert!(check.fix.is_none() && check.detail.contains("differ"));
         fs::remove_file(dir.join(SHADOW_OD)).unwrap();
-        assert!(check_shader_replace(&config, temp.path()).detail.contains(SHADOW_OD));
+        // The RTX 50 variant is only part of a pack that ships its base shader.
+        let ships_variant = RELEASE_SHADERS.contains(&"191ecaed66eea3b1.compute.dxil");
+        let detail = check_shader_replace(&config, temp.path()).detail;
+        assert_eq!(detail.contains(SHADOW_OD), ships_variant, "{detail}");
         fs::remove_file(dir.join("2dc364df5d3278b8.compute.dxil")).unwrap();
         let check = check_shader_replace(&config, temp.path());
         assert!(check.detail.contains("Orphaned") && check.fix.is_none());
