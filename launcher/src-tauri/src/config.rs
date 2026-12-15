@@ -104,6 +104,11 @@ pub struct LaunchOptions {
     pub async_compute: bool,
     pub weather_fix: bool,
     pub gpu_crash_diagnostics: bool,
+    /// YouTube in the game (`LARP_TUBE=1`), played by the helper beside the core.
+    pub tube: bool,
+    /// Off: pipelines are made at full speed without the memory check
+    /// between them (`LARP_BULK_COMMIT_CHECK=0`).
+    pub commit_check: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
     pub ds_triggers: bool,
@@ -144,6 +149,8 @@ impl Default for LaunchOptions {
             async_compute: true,
             weather_fix: false,
             gpu_crash_diagnostics: false,
+            tube: false,
+            commit_check: true,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,
             ds_trigger_strength: "strong".into(),
@@ -427,12 +434,12 @@ pub fn validate_runner_target(path: &Path) -> Result<()> {
 
 fn check_runner_names(path: &Path, resolved: Option<&Path>) -> Result<()> {
     const LAUNCHER: &str =
-        "That is the launcher itself. Check the VODKA core in Settings → Folders.";
+        "That is the launcher itself. Check the Moonshine core in Settings → Folders.";
     for candidate in std::iter::once(path).chain(resolved) {
         if let Some(name) = candidate.file_name() {
             ensure!(
                 !name.eq_ignore_ascii_case(GAME_EXE),
-                "Check the VODKA core in Settings → Folders."
+                "Check the Moonshine core in Settings → Folders."
             );
             ensure!(
                 !name.eq_ignore_ascii_case("vodka-launcher.exe")
@@ -463,7 +470,7 @@ pub fn validate_path(key: &str, path: &Path) -> Result<()> {
                     && path
                         .extension()
                         .is_some_and(|ext| ext.eq_ignore_ascii_case("exe")),
-                "Check the VODKA core in Settings → Folders."
+                "Check the Moonshine core in Settings → Folders."
             );
             validate_runner_target(path)?;
         }

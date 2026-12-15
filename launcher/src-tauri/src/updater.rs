@@ -375,7 +375,7 @@ fn download_verified_zip(
     emit_progress(
         app,
         "downloading",
-        format!("Downloading VODKA v{}…", info.latest_version),
+        format!("Downloading Moonshine v{}…", info.latest_version),
         0,
         info.asset_size,
     );
@@ -420,7 +420,7 @@ fn download_verified_zip(
             emit_progress(
                 app,
                 "downloading",
-                format!("Downloading VODKA v{}…", info.latest_version),
+                format!("Downloading Moonshine v{}…", info.latest_version),
                 downloaded,
                 total,
             );
@@ -672,7 +672,7 @@ impl CloseGate {
 
     fn begin_install(&self) -> Result<std::sync::MutexGuard<'_, bool>> {
         let closing = self.0.try_lock().map_err(|_| anyhow!("Another update is in progress"))?;
-        ensure!(!*closing, "VODKA is closing");
+        ensure!(!*closing, "Moonshine is closing");
         Ok(closing)
     }
 }
@@ -707,14 +707,14 @@ impl UpdateTarget<'_> {
                     self.selected.file_name().is_some_and(|name| {
                         name.eq_ignore_ascii_case("vodka.exe") || name.eq_ignore_ascii_case("larp.exe")
                     }),
-                    "Select the VODKA executable (vodka.exe)"
+                    "Select the Moonshine executable (vodka.exe)"
                 );
                 crate::config::validate_path("larpExe", self.selected)?;
                 self.selected
             };
             exe.parent()
                 .filter(|dir| dir.is_absolute() && dir.is_dir())
-                .context("Could not determine VODKA install directory")?
+                .context("Could not determine Moonshine install directory")?
                 .to_owned()
         };
         Ok(dir.canonicalize()?)
@@ -730,7 +730,7 @@ impl UpdateTarget<'_> {
         // A junction may now resolve to a different, equally valid install.
         ensure!(
             self.root()? == original_root,
-            "Could not determine VODKA install directory"
+            "Could not determine Moonshine install directory"
         );
         // A different user's portable launcher can share either directory.
         // Hold both locks through replacement, restart and any rollback.
@@ -752,7 +752,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         None => check()?,
     };
     if version.is_none() && !info.update_available {
-        bail!("VODKA v{} is already up to date", info.current_version);
+        bail!("Moonshine v{} is already up to date", info.current_version);
     }
 
     let current_exe = std::env::current_exe().context("Locating current launcher executable")?;
@@ -796,7 +796,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
     emit_progress(
         app,
         "installing",
-        format!("Installing VODKA v{}…", info.latest_version),
+        format!("Installing Moonshine v{}…", info.latest_version),
         0,
         None,
     );
@@ -806,7 +806,7 @@ pub fn install_and_restart(app: &AppHandle, base: &Path, core_exe: &Path, versio
         emit_progress(
             app,
             "restarting",
-            format!("Installed v{} - restarting VODKA...", info.latest_version),
+            format!("Installed v{} - restarting Moonshine...", info.latest_version),
             0,
             None,
         );

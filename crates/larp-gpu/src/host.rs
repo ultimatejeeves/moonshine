@@ -1904,8 +1904,8 @@ impl DeviceFailure {
         match self.error.code().0 as u32 {
             0x887e_0003 => "The D3D12 SDK version configuration of the host exe is invalid. (0x887E0003)".into(),
             0x887a_0004 if self.missing_barriers =>
-                "VODKA requires Direct3D 12 enhanced barriers (0x887A0004).".into(),
-            code => format!("VODKA could not initialize Direct3D 12 (0x{code:08X})."),
+                "Moonshine requires Direct3D 12 enhanced barriers (0x887A0004).".into(),
+            code => format!("Moonshine could not initialize Direct3D 12 (0x{code:08X})."),
         }
     }
 }
@@ -1947,15 +1947,15 @@ mod device_startup_tests {
         let slot = OnceLock::<Result<(), String>>::new();
         assert!(initialize_once(&slot, || Err(failure(0x8000_4005))).ok().is_none());
         let required = initialize_once(&slot, || panic!("retried failed device creation"));
-        assert_eq!(required, Err("VODKA could not initialize Direct3D 12 (0x80004005)."));
+        assert_eq!(required, Err("Moonshine could not initialize Direct3D 12 (0x80004005)."));
     }
 
     #[test]
     fn only_the_feature_check_diagnoses_missing_barriers() {
         let mut unsupported = failure(0x887a_0004);
-        assert_eq!(unsupported.startup_message(), "VODKA could not initialize Direct3D 12 (0x887A0004).");
+        assert_eq!(unsupported.startup_message(), "Moonshine could not initialize Direct3D 12 (0x887A0004).");
         unsupported.missing_barriers = true;
-        assert_eq!(unsupported.startup_message(), "VODKA requires Direct3D 12 enhanced barriers (0x887A0004).");
+        assert_eq!(unsupported.startup_message(), "Moonshine requires Direct3D 12 enhanced barriers (0x887A0004).");
         assert_eq!(
             failure(0x887e_0003).startup_message(),
             "The D3D12 SDK version configuration of the host exe is invalid. (0x887E0003)"

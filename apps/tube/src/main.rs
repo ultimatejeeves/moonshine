@@ -487,7 +487,7 @@ mod app {
             CreateWindowExW(
                 WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 w!("VodkaTube"),
-                w!("VODKA Tube"),
+                w!("Moonshine Tube"),
                 WS_POPUP,
                 AWAY.0,
                 AWAY.1,

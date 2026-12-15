@@ -667,7 +667,7 @@ fn parse_rgb(s: &str) -> Option<[f32; 3]> {
 /// Default template written to `dlss5.ini` on first enable if the file does
 /// not already exist, so every live-tunable variable is self-documented.
 pub(crate) const INI_TEMPLATE: &str = "\
-# DLSS 5 Neural Rendering (DLSS-NR) live configuration for VODKA
+# DLSS 5 Neural Rendering (DLSS-NR) live configuration for Moonshine
 # Edited values reload automatically within ~1 second while the game is running.
 # Lines starting with '#' are comments; leave commented to follow F10 / settings.ini.
 

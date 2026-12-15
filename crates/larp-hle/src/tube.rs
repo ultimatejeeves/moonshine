@@ -190,7 +190,7 @@ const HUSH_KEPT: Duration = Duration::from_secs(4);
 const SCREEN: (u32, u32) = (512, 1024);
 
 const INI_HEAD: &str = "\
-; VODKA Tube: YouTube and YouTube Music in the game.
+; Moonshine Tube: YouTube and YouTube Music in the game.
 ;   The car's stereo plays by itself when you get in a vehicle: what played last, or the first thing on the page.
 ;   F2        the stereo off / on        Ctrl+F2 next track, Shift+F2 previous
 ;             with the vehicle menu (the radio wheel) open, on the pad (and the keys bound to these buttons):
@@ -346,7 +346,7 @@ impl Kept {
     }
 
     fn text(&self) -> String {
-        let mut text = String::from("; VODKA Tube: what the game keeps from one run to the next.\n");
+        let mut text = String::from("; Moonshine Tube: what the game keeps from one run to the next.\n");
         if let Some(url) = &self.url {
             text.push_str(&format!("url = {url}\n"));
         }

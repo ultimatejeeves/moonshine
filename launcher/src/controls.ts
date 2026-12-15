@@ -29,10 +29,10 @@ export const pathFields: PathFieldMeta[] = [
   },
   {
     key: 'larpExe',
-    label: 'VODKA core',
-    shortLabel: 'VODKA core',
+    label: 'Moonshine core',
+    shortLabel: 'Moonshine core',
     ext: 'exe',
-    help: 'Path to the VODKA core',
+    help: 'Path to the Moonshine core',
   },
   {
     key: 'dataDir',
@@ -234,6 +234,18 @@ export const launchFields: LaunchFieldMeta[] = [
     key: 'gpuCrashDiagnostics',
     label: 'GPU crash details',
     description: 'Save extra details in launcher.log after a GPU crash. May reduce performance.',
+    control: 'toggle',
+  },
+  {
+    key: 'tube',
+    label: 'YouTube in the game',
+    description: 'Plays YouTube and YouTube Music as the car stereo and on the phone, in a browser of your own. F2, F3 and F4 in the game.',
+    control: 'toggle',
+  },
+  {
+    key: 'commitCheck',
+    label: 'Memory check while compiling shaders',
+    description: 'Pauses shader compilation when Windows is short of memory. Turn off only if compilation crawls on a PC with a page file that grows on demand.',
     control: 'toggle',
   },
   {
@@ -492,7 +504,7 @@ export const postfxFields: string[] = [
 ]
 
 /** World detail & population: lower to cut CPU load in the city (applied live). */
-export const worldFields: string[] = ['texture_detail', 'draw_scale', 'crowd_density', 'traffic_density']
+export const worldFields: string[] = ['texture_detail', 'draw_scale', 'crowd_density', 'traffic_density', 'wait_for_shaders']
 
 /** Dedicated Upscaling & Frame Gen tab fields. */
 export const upscalingTabFields: string[] = [
@@ -501,6 +513,24 @@ export const upscalingTabFields: string[] = [
   'ray_reconstruction',
   'neural_rendering',
   'neural_rendering_scale',
+  'dlss_nr',
+  'dlss_nr_preset',
+  'dlss_nr_style',
+  'dlss_nr_intensity',
+  'dlss_nr_local_tone',
+  'dlss_nr_local_structure',
+  'dlss_nr_auto_mask',
+  'dlss_nr_skin_structure',
+  'dlss_nr_mask_blend',
+  'dlss_nr_passes',
+  'dlss_nr_blend',
+  'dlss_nr_mix',
+  'dlss_nr_depth',
+  'dlss_nr_mvec',
+  'dlss_nr_split',
+  'dlss_nr_scale',
+  'dlss_nr_hdr_bridge',
+  'dlss_nr_hdr_fade',
   'upscaler_sharpening',
   'frame_generation',
   'frame_generator',
@@ -509,7 +539,7 @@ export const upscalingTabFields: string[] = [
 ]
 
 /** Game & everyday paths tab (launch preference + core user directories). */
-export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'weatherFix']
+export const gameTabLaunchFields: string[] = ['gameLanguage', 'autoMinimize', 'skipIntro', 'weatherFix', 'tube']
 export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir', 'cacheDir', 'bindings']
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */
@@ -520,6 +550,8 @@ export const advancedEngineFields: string[] = [
   'asyncCompute',
   'prepareMode',
   'lazyPipelines',
+  'commitCheck',
+  'dlss_preset',
   'gpuCrashDiagnostics',
   'subrenderWorkers',
   'mipBias',

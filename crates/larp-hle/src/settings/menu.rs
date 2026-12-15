@@ -1233,7 +1233,7 @@ fn title_bar(page: usize, at: usize, of: usize) -> Vec<Row> {
     vec![
         row(
             Band::Title,
-            vec![span(1, "VODKA settings", Tone::Heading), span(WHEN_AT - 4, "LB/RB or Tab: next tab", Tone::Dim)],
+            vec![span(1, "Moonshine settings", Tone::Heading), span(WHEN_AT - 4, "LB/RB or Tab: next tab", Tone::Dim)],
         ),
         row(Band::Plain, strip),
         rule(),

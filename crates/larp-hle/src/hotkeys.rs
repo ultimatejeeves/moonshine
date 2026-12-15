@@ -259,7 +259,7 @@ fn note(text: String) {
 fn card_rows(keys: &Keys, file: Option<&Path>) -> Vec<Row> {
     const WHAT_AT: u16 = 14;
     let mut rows = vec![
-        line(Band::Title, vec![(1, "VODKA keys".to_owned(), Tone::Heading)]),
+        line(Band::Title, vec![(1, "Moonshine keys".to_owned(), Tone::Heading)]),
         line(Band::Rule, Vec::new()),
     ];
     for (def, key) in ACTIONS.iter().zip(keys) {

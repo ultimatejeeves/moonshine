@@ -157,6 +157,8 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         async_compute: false,
         weather_fix: true,
         gpu_crash_diagnostics: true,
+        tube: true,
+        commit_check: false,
         ds_input: PlayStationInput::Sdl,
         ds_triggers: false,
         ds_trigger_strength: "weak".into(),
@@ -236,6 +238,8 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         ("LARP_SUBRENDER_WORKERS", "5"),
         ("LARP_VSYNC", "1"),
         ("LARP_WEATHER_FIX", "1"),
+        ("LARP_TUBE", "1"),
+        ("LARP_BULK_COMMIT_CHECK", "0"),
     ]);
     assert_command(
         &action(&config, root, Kind::Play, false),
@@ -371,7 +375,7 @@ fn only_an_unsupported_failed_preparation_can_fall_back_and_never_balanced() {
         decide(Kind::Shaders, "balanced", 1, unsupported)
             .unwrap_err()
             .to_string(),
-        "Balanced requires a newer VODKA core. Update or choose Fast or Full."
+        "Balanced requires a newer Moonshine core. Update or choose Fast or Full."
     );
     runner.active.lock().unwrap().cancelled = true;
     for mode in ["fast", "full", "balanced"] {
@@ -460,11 +464,12 @@ const MANAGED: &str = "
     STREAMLINE_DIR MNK_BINDINGS OVERLAY_THEME XESS_FG MFG_UNLOCKER DLSS_PRESET
     DLSS_INT8 DLSS_INT8_DIR OWNED RT SUBRENDER_WORKERS LAZY_PIPELINES PERF_OVERLAY
     HIDE_PIPELINE_BANNER GAME_LANGUAGE ULTRAWIDE MODS_DIR NO_TEARING VSYNC ASYNC_COMPUTE
-    WEATHER_FIX DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS
+    WEATHER_FIX TUBE BULK_COMMIT_CHECK DS_TRIGGERS DS_HAPTICS DS_TRIGGER_STRENGTH DS_LIGHTBAR MIP_BIAS
     KEPT_MIPS_MB DSTORAGE_CACHE_GB RESOLUTION DISPLAY_MODE HDR FRAME_RATE UPSCALER
     UPSCALER_SCALE SHARPENING SHARPENER RR FRAME_GENERATION FRAME_GENERATOR REFLEX
     TEXTURE_DETAIL DEPTH_OF_FIELD FIRST_PERSON VIGNETTE AIM_VIGNETTE DARK_EDGES
-    HEAT_HAZE DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE";
+    HEAT_HAZE DRAW_SCALE CROWD_DENSITY TRAFFIC_DENSITY PANEL_SCALE
+    DLSS_NR DLSS_NR_HDR WAIT_PIPELINES";
 
 #[test]
 fn every_action_removes_stale_managed_values_and_inherits_user_overrides() {
