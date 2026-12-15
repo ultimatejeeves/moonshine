@@ -22,6 +22,7 @@ function actionbar(): string {
     <label id="play-after-label" hidden>
       <input type="checkbox" id="play-after">${tx('Play when done')}
     </label>
+    <p class="launch-summary" id="launch-summary" hidden></p>
     <div class="launch-group">
       <button type="button" class="btn primary btn-launch" id="topbar-launch" data-action="topbar-launch" disabled>
         ${icons.play}<span>${tx('Play')}</span>

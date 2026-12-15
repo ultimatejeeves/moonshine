@@ -25,7 +25,7 @@ import { playWhenDone, shadersReady } from '../preparation'
 import { ShaderStats } from '../shaderStats'
 import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
-import { esc } from '../ui'
+import { esc, renderSwitch } from '../ui'
 import { type Page, views } from '../views'
 import { firstRunSubtitle, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 
@@ -184,14 +184,37 @@ function renderPresetRow(): { hint: string; control: string } {
   const presets = graphicsPresets()
   const current = presets.find(matchesPreset)
   const entry = current ?? presets[0]
-  const buttons = presets.map(item => `
-    <button type="button" class="seg-btn" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
+  const cards = presets.map(item => `
+    <button type="button" class="preset-card" role="radio" id="graphics-${item.id}" data-action="graphics-preset"
       data-profile="${item.id}" title="${esc(item.description)}" aria-checked="${item === current}"
-      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>${tx(item.label)}</button>`).join('')
+      tabindex="${item === entry ? 0 : -1}"${state.hardwarePending ? ' disabled' : ''}>
+      <span class="preset-name">${tx(item.label)}</span>
+      <span class="preset-blurb">${tx(item.blurb)}</span>
+      <span class="preset-tags">${item.tags.map(tag => `<span class="preset-tag">${esc(tag)}</span>`).join('')}</span>
+    </button>`).join('')
   return {
-    hint: state.hardwarePending ? t('Detecting…') : current?.description ?? t('Custom mix'),
-    control: `<div class="segmented" role="radiogroup" aria-label="${tx('Preset')}">${buttons}</div>`,
+    hint: state.hardwarePending ? t('Detecting…') : current?.description
+      ?? t('Custom mix: your own choices below. Pick a card to go back to a preset.'),
+    control: `<div class="preset-cards" role="radiogroup" aria-label="${tx('Preset')}">${cards}</div>`,
   }
+}
+
+/** The fork's own features, one switch each. */
+function renderFeatureTiles(): string {
+  const tile = (name: string, about: string, control: string): string => `
+    <label class="feature-tile">
+      <span class="feature-copy"><span class="feature-name">${esc(name)}</span><small>${esc(about)}</small></span>
+      ${control}
+    </label>`
+  const title = (key: string, label: string): string =>
+    renderSwitch('title-switch', key, label, settingValue(key) === 'on', state.hardwarePending)
+  return `<div class="feature-grid">
+    ${isNvidiaGpu() ? tile(t('DLSS 5'), t('Neural rendering on every frame. F11 switches it in the game.'), title('dlss_nr', 'DLSS 5'))
+      + tile(t('Ray Reconstruction'), t('DLSS cleans up ray-traced reflections and shadows.'), title('ray_reconstruction', 'Ray Reconstruction')) : ''}
+    ${tile(t('HDR'), t('HDR10 picture. Needs HDR turned on in Windows.'), title('hdr', 'HDR'))}
+    ${tile(t('YouTube in the game'), t('Your music as the car stereo and on the phone. F2, F3, F4.'),
+      renderSwitch('option', 'tube', 'YouTube in the game', !!state.config.launch.tube))}
+  </div>`
 }
 
 function generatorSelect(disabled: boolean): string {
@@ -226,8 +249,14 @@ function renderQuickGraphicsInner(): string {
       <div class="quick-pair">${control}</div>
       ${note}
     </div>`
-  return `<div class="quick-grid">
-    ${row(t('Preset'), preset.hint, preset.control, overrides)}
+  return `<div class="preset-block">
+    ${preset.control}
+    <p class="preset-hint">${esc(preset.hint)}${overrides}</p>
+  </div>
+  <h3 class="section-title sub">${tx('Features')}</h3>
+  ${renderFeatureTiles()}
+  <h3 class="section-title sub">${tx('Fine-tune')}</h3>
+  <div class="quick-grid">
     ${row(t('Console profile'), t('Series S uses less video memory. Series X shows more detail.'),
       renderSegmentedHtml('option', 'console', state.config.launch.console, [
         { value: 'series-s', label: 'Series S' }, { value: 'series-x', label: 'Series X' },
@@ -280,7 +309,7 @@ function renderPlay(): string {
 
       ${!setup ? `<section class="quick-card" aria-label="${tx('Quick graphics settings')}">
         <div class="section-head">
-          <h2 class="section-title">${tx('Graphics')}</h2>
+          <h2 class="section-title">${tx('Preset')}</h2>
           <span id="settings-sync-pill" class="sync-pill" role="status" hidden></span>
           <button type="button" class="link-btn" data-jump-settings="graphics">
             <span>${tx('All settings')}</span>${icons.arrowRight}

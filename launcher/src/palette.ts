@@ -36,6 +36,29 @@ export const CORE_TOKEN_KEYS = ['bg', 'surface', 'fg', 'accent'] as const
 
 export const PALETTE_PRESETS: PalettePreset[] = [
   {
+    id: 'moonshine',
+    backendPreset: 'moonshine',
+    name: 'Moonshine',
+    tagline: 'Night sky and moonlight',
+    scheme: 'dark',
+    tokens: {
+      bg: '#090c12',
+      'bg-elevated': '#0f131b',
+      surface: '#161b26',
+      'surface-hover': '#1e2533',
+      border: '#222a39',
+      'border-strong': '#3a465c',
+      fg: '#eef2f8',
+      'fg-muted': '#9ca8bc',
+      'fg-subtle': '#6f7b92',
+      accent: '#a8c7ff',
+      'accent-fg': '#08111f',
+      ok: '#4ade80',
+      warn: '#fbbf24',
+      danger: '#f87171',
+    },
+  },
+  {
     id: 'ember',
     backendPreset: 'ember',
     name: 'Ember',
@@ -205,7 +228,7 @@ export function detectActivePreset(theme: Theme): PresetId {
   const found = PALETTE_PRESETS.find(
     preset => preset.id !== 'ink' && preset.backendPreset === theme.preset,
   )
-  return found ? found.id : 'ember'
+  return found ? found.id : 'moonshine'
 }
 
 export function hasCustomTokenOverrides(theme: Theme): boolean {

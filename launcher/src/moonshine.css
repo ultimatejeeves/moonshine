@@ -1,0 +1,182 @@
+/* ============================================================================
+ * Moonshine: this edition's own additions to the launcher's look.
+ * Kept apart from style.css and shell.css so merges from upstream stay easy.
+ * Loaded last. Uses the same 14 theme tokens as the rest.
+ * ========================================================================== */
+
+/* --- Home: preset cards ---------------------------------------------------- */
+.preset-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+}
+
+.preset-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+  gap: 8px;
+}
+
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-height: 102px;
+  padding: 12px 12px 10px;
+  text-align: start;
+  font: inherit;
+  color: var(--fg);
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.preset-card:hover:not(:disabled) {
+  background: var(--raise-hi);
+  border-color: var(--border-strong);
+}
+
+.preset-card:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.preset-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.preset-card[aria-checked="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 14%, var(--raise)), var(--raise) 70%);
+}
+
+.preset-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 750;
+  line-height: 1.15;
+}
+
+.preset-blurb {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--fg-muted);
+}
+
+.preset-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.preset-tag {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+
+.preset-card[aria-checked="true"] .preset-tag {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.preset-hint {
+  min-height: 2.7em;
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--fg-muted);
+}
+
+.preset-hint .link-btn {
+  margin-inline-start: 10px;
+}
+
+.section-title.sub {
+  margin: 14px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* --- Home: feature switches ------------------------------------------------ */
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.feature-tile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--raise);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+}
+
+.feature-tile:hover {
+  background: var(--raise-hi);
+}
+
+.feature-tile:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.feature-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.feature-name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.feature-copy small {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--fg-muted);
+}
+
+#quick-graphics-body.playing .preset-card,
+#quick-graphics-body.playing .feature-tile {
+  opacity: 0.75;
+}
+
+/* --- What Play starts, beside the button ----------------------------------- */
+.launch-summary {
+  min-width: 0;
+  margin: 0;
+  margin-inline-start: auto;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 550;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-muted);
+}
+
+.launch-summary:not([hidden]) + .launch-group {
+  margin-inline-start: 0;
+}

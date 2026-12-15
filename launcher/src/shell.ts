@@ -1,6 +1,6 @@
 import { requiredSetupFailure, syncRunnerControls } from './runner-settings'
 import { actionbar, requestPlayAfterFocus, updateActionbar, updateTopbarLiveChip } from './actionbar'
-import { applyGraphicsPreset } from './graphics-presets'
+import { applyGraphicsPreset, launchSummary } from './graphics-presets'
 import { setPlayWhenDone } from './preparation'
 import { checkForUpdates, dismissUpdate, drawUpdateUi, guardRepeat, showPreviousVersions, showUpdate, updateLocksClose, updateMenu } from './updates'
 import { icons, pathsReady } from './controls'
@@ -147,6 +147,12 @@ function updateChrome(): void {
   if (consoleDot) consoleDot.hidden = !state.process?.active
 
   updateActionbar()
+  const summary = el('launch-summary')
+  if (summary) {
+    const text = state.process?.active || state.firstRunPending ? '' : launchSummary()
+    summary.textContent = text
+    summary.hidden = !text
+  }
   if (state.tab !== 'Play') el('play-facts')?.setAttribute('hidden', '')
   const titleEl = el('topbar-title')
   const metaEl = el('topbar-meta')
@@ -673,9 +679,9 @@ function mountShell(): void {
 
       <div class="shell">
         <aside class="rail" aria-label="${tx('Launcher navigation')}">
-          <div class="wordmark" data-tauri-drag-region aria-label="Moonshine ${tx('by skuza')}">
+          <div class="wordmark" data-tauri-drag-region aria-label="Moonshine, ${tx('built on VODKA')}">
             <span class="wordmark-name" data-tauri-drag-region>Moonshine</span>
-            <span class="wordmark-by" data-tauri-drag-region>${tx('by skuza')}</span>
+            <span class="wordmark-by" data-tauri-drag-region>${tx('built on VODKA')}</span>
           </div>
           <nav class="rail-nav" role="tablist" aria-orientation="vertical" aria-label="${tx('Primary views')}">
             ${Object.entries(pages).map(
@@ -693,13 +699,9 @@ function mountShell(): void {
           </nav>
           <div class="rail-footer">
             <div class="rail-links">
-              <button type="button" class="rail-link fluxer" data-action="open-link" data-link="fluxer" title="${tx('Join the Moonshine server on Fluxer')}">
-                <span class="rail-link-icon">${icons.fluxer}</span>
-                <span class="rail-link-text"><strong>${tx('Join Fluxer')}</strong><small>${tx('Moonshine community')}</small></span>
-              </button>
-              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support Moonshine on Ko-fi')}">
+              <button type="button" class="rail-link kofi" data-action="open-link" data-link="kofi" title="${tx('Support the author of VODKA, the project Moonshine is built on')}">
                 <span class="rail-link-icon">${icons.kofi}</span>
-                <span class="rail-link-text"><strong>${tx('Support Moonshine')}</strong><small>${tx('Buy me a Ko-fi')}</small></span>
+                <span class="rail-link-text"><strong>${tx('Support VODKA')}</strong><small>${tx('The project this is built on')}</small></span>
               </button>
             </div>
             ${updateMenu()}

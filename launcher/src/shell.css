@@ -202,9 +202,9 @@ select:disabled {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 900;
-  font-stretch: 118%;
-  font-size: 30px;
-  line-height: 0.86;
+  font-stretch: 112%;
+  font-size: 23px;
+  line-height: 0.9;
   letter-spacing: -0.02em;
   text-transform: uppercase;
   color: var(--fg);

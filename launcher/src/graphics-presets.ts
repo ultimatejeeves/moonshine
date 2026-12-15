@@ -12,7 +12,7 @@ type GraphicsPreset = {
 }
 
 type Profile = {
-  id: string; label: string; console: string; mode: string; texture: string; draw: string; density: string; blur: string
+  id: string; label: string; blurb: string; console: string; mode: string; texture: string; draw: string; density: string; blur: string
   /** DLSS 5 presets, NVIDIA only: its options, the generated frames and what the hint calls its model. */
   nr?: { settings: Values; frames: string; model: string }
 }
@@ -24,18 +24,18 @@ const profiles: Profile[] = (() => {
     dlss_nr_blend: 'direct', dlss_nr_passes: '1x', dlss_nr_hdr_bridge: 'on', dlss_nr_hdr_fade: '1-2',
   }
   return [
-  { id: 'performance', label: 'Performance', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
-  { id: 'balanced', label: 'Balanced', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
-  { id: 'quality', label: 'Quality', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
+  { id: 'performance', label: 'Performance', blurb: 'Highest frame rate', console: 'series-s', mode: 'performance', texture: '1 level down', draw: '80%', density: '65%', blur: 'off' },
+  { id: 'balanced', label: 'Balanced', blurb: 'The everyday choice', console: 'series-s', mode: 'quality', texture: 'full', draw: '100%', density: '100%', blur: 'default' },
+  { id: 'quality', label: 'Quality', blurb: 'Native resolution, more detail', console: 'series-x', mode: 'native', texture: 'full', draw: '125%', density: '100%', blur: 'default' },
   {
-    id: 'fidelity', label: 'High fidelity', console: 'series-x', mode: 'quality', texture: 'full', draw: '125%', density: '100%', blur: 'default',
+    id: 'fidelity', label: 'High fidelity', blurb: 'DLSS 5 on its fast model', console: 'series-x', mode: 'quality', texture: 'full', draw: '125%', density: '100%', blur: 'default',
     nr: {
       frames: '2x', model: 'fast model',
       settings: { ...dlss5, dlss_nr_preset: 'B (fast)', dlss_nr_intensity: '1.0', dlss_nr_local_structure: '0.8', dlss_nr_scale: '0.67' },
     },
   },
   {
-    id: 'ultimate', label: 'Ultimate', console: 'series-x', mode: 'quality', texture: 'full', draw: '150%', density: '100%', blur: 'default',
+    id: 'ultimate', label: 'Ultimate', blurb: 'DLSS 5 at full strength', console: 'series-x', mode: 'quality', texture: 'full', draw: '150%', density: '100%', blur: 'default',
     nr: {
       frames: '4x', model: 'main model, full strength',
       settings: {
@@ -82,7 +82,8 @@ function graphicsPresets() {
         'Series X', t('DLSS Quality + Ray Reconstruction'), t('DLSS 5 {0}', t(profile.nr.model)),
         t('Frame generation {0}', profile.nr.frames.replace('x', '×')), t('Draw distance {0}', profile.draw),
       ].join(' · ')
-      return { id: profile.id, label: profile.label, description, launch, settings }
+      const tags = ['DLSS 5', t('{0} frames', profile.nr.frames.replace('x', '×'))]
+      return { id: profile.id, label: profile.label, blurb: profile.blurb, tags, description, launch, settings }
     }
     const mode = profile.mode === 'native' && !nvidia ? t('Native') : formatChoiceLabel(profile.mode)
     const description = [
@@ -94,8 +95,23 @@ function graphicsPresets() {
       t('Draw distance {0}', profile.draw), t('Crowds and traffic {0}', profile.density),
       t('Motion blur and depth of field {0}', formatChoiceLabel(profile.blur)),
     ].join(' · ')
-    return { id: profile.id, label: profile.label, description, launch, settings }
+    const tags = [`${nvidia ? 'DLSS' : 'FSR'} ${mode}`, t('{0} frames', '2×')]
+    return { id: profile.id, label: profile.label, blurb: profile.blurb, tags, description, launch, settings }
   })
+}
+
+/** What Play starts, in a line beside the button. */
+function launchSummary(): string {
+  if (state.hardwarePending || !state.config) return ''
+  const preset = graphicsPresets().find(matchesPreset)
+  const frames = settingValue('frame_generation')
+  const size = state.config.launch.resolution
+  return [
+    preset ? t(preset.label) : t('Custom mix'),
+    ...(/^\d+x\d+$/.test(size ?? '') ? [size.replace('x', '×')] : []),
+    ...(isNvidiaGpu() && settingValue('dlss_nr') === 'on' ? ['DLSS 5'] : []),
+    ...(/^\dx$/.test(frames) ? [t('{0} frames', frames.replace('x', '×'))] : []),
+  ].join(' · ')
 }
 
 // Preserve the player's output size, FPS cap and other independent choices.
@@ -162,4 +178,4 @@ function applyBestPreset(): void {
   views.refreshSettingsViewPreservingFocus()
 }
 
-export { applyBestPreset, applyGraphicsPreset, graphicsPresets, matchesPreset, presetOverrides, upscalingPresetLabel }
+export { applyBestPreset, applyGraphicsPreset, graphicsPresets, launchSummary, matchesPreset, presetOverrides, upscalingPresetLabel }

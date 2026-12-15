@@ -311,6 +311,23 @@ impl OverlayPalette {
         danger: [0xf8, 0x71, 0x71],
     };
 
+    /// Moonshine's own: a night sky with moonlight for the accent.
+    const MOONSHINE: Self = Self {
+        bg: [0x09, 0x0c, 0x12],
+        bg_elevated: [0x0f, 0x13, 0x1b],
+        surface: [0x16, 0x1b, 0x26],
+        surface_hover: [0x1e, 0x25, 0x33],
+        border: [0x22, 0x2a, 0x39],
+        border_strong: [0x3a, 0x46, 0x5c],
+        fg: [0xee, 0xf2, 0xf8],
+        fg_muted: [0x9c, 0xa8, 0xbc],
+        fg_subtle: [0x6f, 0x7b, 0x92],
+        accent: [0xa8, 0xc7, 0xff],
+        ok: [0x4a, 0xde, 0x80],
+        warn: [0xfb, 0xbf, 0x24],
+        danger: [0xf8, 0x71, 0x71],
+    };
+
     const OBSIDIAN: Self = Self {
         bg: [0x0c, 0x0c, 0x0c],
         bg_elevated: [0x12, 0x12, 0x12],
@@ -393,6 +410,7 @@ impl OverlayPalette {
 
     fn from_preset(name: &str) -> Option<Self> {
         match name.trim().to_ascii_lowercase().as_str() {
+            "moonshine" => Some(Self::MOONSHINE),
             "ember" => Some(Self::EMBER),
             "obsidian" => Some(Self::OBSIDIAN),
             "paper" => Some(Self::PAPER),
@@ -453,7 +471,7 @@ fn palette() -> &'static OverlayPalette {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(|s| OverlayPalette::parse(&s))
-            .unwrap_or(OverlayPalette::EMBER)
+            .unwrap_or(OverlayPalette::MOONSHINE)
     })
 }
 
