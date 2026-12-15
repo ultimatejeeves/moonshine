@@ -248,7 +248,27 @@ enum Console {
     SeriesS,
 }
 
+/// In the build for AMD's Zen 5 (`vodka-znver5.exe`): stops with a plain
+/// message on a processor without its instructions, which would otherwise end
+/// in an illegal instruction somewhere in play. Asks the processor itself,
+/// since Rust's feature test answers `true` for what the build assumes. The
+/// features asked for are those Zen 4 lacks, and AVX-512 for the rest.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx512vp2intersect", target_feature = "avxvnni"))]
+fn needs_zen5() {
+    use std::arch::x86_64::{__cpuid, __cpuid_count};
+    let runs = __cpuid(0).eax >= 7 && {
+        let (seven, one) = (__cpuid_count(7, 0), __cpuid_count(7, 1));
+        seven.ebx & (1 << 16) != 0 && seven.edx & (1 << 8) != 0 && one.eax & (1 << 4) != 0
+    };
+    if !runs {
+        eprintln!("vodka-znver5.exe needs an AMD Zen 5 processor (Ryzen 9000). Run vodka.exe instead.");
+        std::process::exit(1);
+    }
+}
+
 fn main() -> Result<()> {
+    #[cfg(all(target_arch = "x86_64", target_feature = "avx512vp2intersect", target_feature = "avxvnni"))]
+    needs_zen5();
     #[cfg(windows)]
     tune_allocator();
     larp_core::logging::init();

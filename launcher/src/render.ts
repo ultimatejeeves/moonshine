@@ -674,6 +674,8 @@ function renderPathSettingRow(key: keyof Paths): string {
 function renderFieldByKey(key: string): string {
   const def = state.definitions.get(key)
   if (def) return renderTitleSettingRow(def)
+  // Offered only where it can run.
+  if (key === 'zen5Build' && !state.hardware?.zen5) return ''
   const lf = launchFields.find(f => f.key === key)
   if (lf) return renderLaunchFieldRow(lf)
   return ''

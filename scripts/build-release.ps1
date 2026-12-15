@@ -14,6 +14,9 @@ The launcher is built into <TargetDir>\launcher.
 .PARAMETER SkipBuild
 Packages existing builds. Both must carry a build ID of the current commit, from the same run
 of this script.
+.PARAMETER SkipZen5
+Leaves out vodka-znver5.exe, the same core compiled for AMD Zen 5 that the launcher runs on
+processors with its instructions. It takes a second full build, into <TargetDir>\znver5.
 .PARAMETER SkipInstaller
 Builds only portable packages and removes any previous installer from dist.
 .PARAMETER WithLinux
@@ -35,6 +38,7 @@ Packages a checkout with uncommitted changes, including untracked files (test bu
 param(
     [string]$TargetDir = $env:CARGO_TARGET_DIR,
     [switch]$SkipBuild,
+    [switch]$SkipZen5,
     [switch]$SkipInstaller,
     [switch]$WithLinux,
     [string]$LinuxLauncher,
@@ -221,10 +225,16 @@ if ($WithLinux) {
 }
 
 $exe = Join-Path $TargetDir "$targetTriple\release\vodka.exe"
+$zen5TargetDir = Join-Path $TargetDir 'znver5'
+$zen5Exe = if ($SkipZen5) { $null } else { Join-Path $zen5TargetDir "$targetTriple\release\vodka.exe" }
 $launcherExe = Join-Path $launcherTargetDir 'release\larp-launcher.exe'
 
 if ($SkipBuild) {
-    foreach ($path in @($exe, $launcherExe)) {
+    if ($zen5Exe -and -not (Test-Path -LiteralPath $zen5Exe -PathType Leaf)) {
+        Write-Warning 'No Zen 5 build to package: vodka-znver5.exe is left out.'
+        $zen5Exe = $null
+    }
+    foreach ($path in @($exe, $launcherExe) + @($zen5Exe | Where-Object { $_ })) {
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             throw "Release executable missing at '$path'. Run the script without -SkipBuild first."
         }
@@ -279,6 +289,19 @@ if ($SkipBuild) {
         VODKA_BUILD_ID = $buildId
     } { cargo build --release --locked -p larp --target $targetTriple }
 
+    # The same core for AMD Zen 5. A folder of its own, so neither build evicts the other.
+    if ($zen5Exe) {
+        Invoke-Build $repo @{
+            DXC = $dxc
+            RUSTFLAGS = '-C target-cpu=znver5'
+            CARGO_ENCODED_RUSTFLAGS = $null
+            CARGO_TARGET_DIR = $zen5TargetDir
+            CARGO_PROFILE_RELEASE_LTO = 'fat'
+            CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '1'
+            VODKA_BUILD_ID = $buildId
+        } { cargo build --release --locked -p larp --target $targetTriple }
+    }
+
     # Embed the web UI built above.
     Invoke-Build (Join-Path $launcherDir 'src-tauri') @{
         RUSTFLAGS = $null
@@ -290,6 +313,7 @@ if ($SkipBuild) {
 
 Assert-BuildId 'vodka.exe' ([IO.File]::ReadAllBytes($exe)) $buildId
 Assert-BuildId 'vodka-launcher.exe' ([IO.File]::ReadAllBytes($launcherExe)) $buildId
+if ($zen5Exe) { Assert-BuildId 'vodka-znver5.exe' ([IO.File]::ReadAllBytes($zen5Exe)) $buildId }
 
 # build.rs writes shader output below the checkout, independent of CARGO_TARGET_DIR.
 $shaderSource = Join-Path $repo 'shaders\replace'
@@ -366,7 +390,8 @@ $stage = Join-Path $dist ('.release-' + [guid]::NewGuid().ToString('N') + '.part
 $payload = Join-Path $stage $package
 $backup = Join-Path $stage 'previous'
 
-$rootFiles = @('vodka.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
+$programs = @('vodka.exe', 'vodka-launcher.exe') + @(if ($zen5Exe) { 'vodka-znver5.exe' })
+$rootFiles = @('vodka.exe', 'vodka-znver5.exe', 'vodka-launcher.exe', 'LICENSE', 'README.md', 'CHANGELOG.md')
 $subfolders = @{
     'linux' = '^((setup|run|common)\.sh|README\.md)$'
     'scripts' = '^get-runtimes\.ps1$'
@@ -428,6 +453,7 @@ try {
     }
     Copy-Item -LiteralPath $exe -Destination (Join-Path $payload 'vodka.exe')
     Copy-Item -LiteralPath $launcherExe -Destination (Join-Path $payload 'vodka-launcher.exe')
+    if ($zen5Exe) { Copy-Item -LiteralPath $zen5Exe -Destination (Join-Path $payload 'vodka-znver5.exe') }
     foreach ($name in $copies.Keys) {
         Copy-Item -LiteralPath (Join-Path $repo $copies[$name]) -Destination (Join-Path $payload $name)
     }
@@ -441,7 +467,7 @@ try {
     Add-Type -AssemblyName System.IO.Compression
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = Join-Path $stage $zipName
-    $entryNames = @('vodka.exe', 'vodka-launcher.exe') + @($copies.Keys) +
+    $entryNames = $programs + @($copies.Keys) +
         @($shaderFiles.Keys | ForEach-Object { "shader-replace/$_" })
     $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
     try {
@@ -460,7 +486,7 @@ try {
         foreach ($entry in $archive.Entries) { $entries[$entry.FullName] = $entry }
         $missing = @($entryNames | Where-Object { -not $entries.ContainsKey($_) })
         if ($missing) { throw "The zip is missing: $($missing -join ', ')." }
-        foreach ($name in @('vodka.exe', 'vodka-launcher.exe')) {
+        foreach ($name in $programs) {
             $memory = New-Object IO.MemoryStream
             $stream = $entries[$name].Open()
             try { $stream.CopyTo($memory) } finally { $stream.Dispose() }

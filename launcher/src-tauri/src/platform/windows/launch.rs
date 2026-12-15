@@ -17,7 +17,8 @@ use anyhow::Result;
 use std::{ffi::OsStr, path::Path};
 pub(crate) struct LaunchContext;
 impl LaunchContext {
-    pub(crate) fn new(_: &mut Config, _: Kind) -> Result<Self> {
+    pub(crate) fn new(c: &mut Config, _: Kind) -> Result<Self> {
+        c.paths.larp_exe = crate::cpu::runner(&c.paths.larp_exe, c.launch.zen5_build);
         Ok(Self)
     }
     pub(crate) fn child(&self, c: &Config, root: &Path, _: Kind) -> Command {

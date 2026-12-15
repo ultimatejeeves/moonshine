@@ -79,6 +79,7 @@ pub fn detect() -> Hardware {
         vendor_id: adapter.as_ref().map(|desc| desc.VendorId),
         vram_bytes: adapter.map(|desc| desc.DedicatedVideoMemory),
         logical_cores: std::thread::available_parallelism().map_or(1, usize::from),
+        zen5: crate::cpu::zen5(),
         os,
     }
 }

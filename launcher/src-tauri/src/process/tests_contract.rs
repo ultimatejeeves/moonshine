@@ -159,6 +159,7 @@ fn configured_play_and_balanced_have_distinct_environment_contracts() {
         gpu_crash_diagnostics: true,
         tube: true,
         commit_check: false,
+        zen5_build: false,
         ds_input: PlayStationInput::Sdl,
         ds_triggers: false,
         ds_trigger_strength: "weak".into(),

@@ -195,6 +195,8 @@ function renderFeatureTiles(): string {
     ${tile(t('HDR'), t('HDR10 picture. Needs HDR turned on in Windows.'), title('hdr', 'HDR'))}
     ${tile(t('YouTube in the game'), t('Your music as the car stereo and on the phone. F2, F3, F4.'),
       renderSwitch('option', 'tube', 'YouTube in the game', !!state.config.launch.tube))}
+    ${state.hardware?.zen5 ? tile(t('Zen 5 engine'), t('The engine compiled for your Ryzen 9000 processor.'),
+      renderSwitch('option', 'zen5Build', 'Zen 5 engine', !!state.config.launch.zen5Build)) : ''}
   </div>`
 }
 

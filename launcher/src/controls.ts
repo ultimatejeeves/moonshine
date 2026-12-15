@@ -255,6 +255,12 @@ export const launchFields: LaunchFieldMeta[] = [
     control: 'toggle',
   },
   {
+    key: 'zen5Build',
+    label: 'Zen 5 engine',
+    description: 'Runs the version of the game engine compiled for Ryzen 9000 processors. Turn off to use the standard version. Switching makes the next start slower once.',
+    control: 'toggle',
+  },
+  {
     key: 'lazyPipelines',
     label: 'Lazy Pipeline Compilation',
     description: 'Loads faster but new areas may stutter the first time.',
@@ -563,6 +569,7 @@ export const advancedEngineFields: string[] = [
   'dlss_preset',
   'gpuCrashDiagnostics',
   'subrenderWorkers',
+  'zen5Build',
   'mipBias',
   'streamBudget',
   'cardBudget',

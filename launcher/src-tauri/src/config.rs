@@ -112,6 +112,9 @@ pub struct LaunchOptions {
     /// Off: pipelines are made at full speed without the memory check
     /// between them (`LARP_BULK_COMMIT_CHECK=0`).
     pub commit_check: bool,
+    /// Run the core compiled for AMD Zen 5 where there is one for this build
+    /// and the processor runs it (`cpu::runner`).
+    pub zen5_build: bool,
     #[serde(flatten, with = "ds_input")]
     pub ds_input: PlayStationInput,
     pub ds_triggers: bool,
@@ -155,6 +158,7 @@ impl Default for LaunchOptions {
             gpu_crash_diagnostics: false,
             tube: false,
             commit_check: true,
+            zen5_build: true,
             ds_input: PlayStationInput::Auto,
             ds_triggers: true,
             ds_trigger_strength: "strong".into(),

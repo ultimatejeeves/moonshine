@@ -65,6 +65,7 @@ export interface LaunchOptions {
   gpuCrashDiagnostics: boolean
   tube: boolean
   commitCheck: boolean
+  zen5Build: boolean
   dsInput: 'auto' | 'native' | 'sdl'
   dsTriggers: boolean
   dsTriggerStrength: string
@@ -175,6 +176,8 @@ export interface Hardware {
   /** The main display's size in real pixels. */
   display?: [number, number] | null
   logicalCores: number
+  /** The processor runs the core built for AMD Zen 5. */
+  zen5?: boolean
   os: string
 }
 

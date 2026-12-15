@@ -10,6 +10,8 @@ pub struct Hardware {
     pub vendor_id: Option<u32>,
     pub vram_bytes: Option<usize>,
     pub logical_cores: usize,
+    /// The processor runs the Zen 5 build of the core (`cpu::zen5`).
+    pub zen5: bool,
     pub os: String,
     pub driver: Option<String>,
     /// The main display's size in real pixels, which the game's borderless
@@ -38,6 +40,7 @@ mod tests {
                 vendor_id: vendor,
                 vram_bytes: None,
                 logical_cores: 8,
+                zen5: false,
                 os: "Windows".into(),
                 driver: None,
                 display: None,

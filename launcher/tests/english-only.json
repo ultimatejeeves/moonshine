@@ -55,5 +55,8 @@
   "About",
   "Series X detail, upscaled",
   "{0} · your display",
-  "Output size: {0}, your display."
+  "Output size: {0}, your display.",
+  "Zen 5 engine",
+  "The engine compiled for your Ryzen 9000 processor.",
+  "Runs the version of the game engine compiled for Ryzen 9000 processors. Turn off to use the standard version. Switching makes the next start slower once."
 ]

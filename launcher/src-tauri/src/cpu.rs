@@ -1,7 +1,7 @@
 //! Check the runtime's CPU baseline before executing it, including System's
 //! automatic profile query. Custom builds may target a different baseline.
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 const V3_MARKER: &[u8] = b"VODKA-CPU:x86-64-v3;";
 
@@ -79,9 +79,79 @@ pub fn incompatibility(exe: &Path) -> Option<String> {
     check(&unavailable(), || marked_v3(std::fs::File::open(exe)?))
 }
 
+/// The same core compiled for AMD's Zen 5, beside `vodka.exe`.
+pub const ZEN5_RUNNER: &str = "vodka-znver5.exe";
+
+/// Whether this processor, with this Windows, runs the Zen 5 build: every
+/// feature `rustc --print cfg -C target-cpu=znver5` adds to x86-64-v3 that
+/// Rust can ask for. Ryzen 7000 (Zen 4) fails on the last two.
+#[cfg(target_arch = "x86_64")]
+pub fn zen5() -> bool {
+    macro_rules! all {
+        ($($feature:tt),+) => { $(std::is_x86_feature_detected!($feature))&&+ };
+    }
+    unavailable().is_empty()
+        && all!(
+            "adx", "aes", "pclmulqdq", "rdrand", "rdseed", "sha", "sse4a", "xsavec", "xsaveopt", "xsaves",
+            "gfni", "vaes", "vpclmulqdq", "avx512f", "avx512bw", "avx512cd", "avx512dq", "avx512vl",
+            "avx512bf16", "avx512bitalg", "avx512ifma", "avx512vbmi", "avx512vbmi2", "avx512vnni",
+            "avx512vpopcntdq", "avxvnni", "avx512vp2intersect"
+        )
+}
+
+#[cfg(not(target_arch = "x86_64"))]
+pub fn zen5() -> bool {
+    false
+}
+
+/// The core to run in place of `standard`: the Zen 5 build beside it when
+/// that is wanted, the processor runs it and both are of one build (an
+/// update or a manual copy can leave an older one there). Every step of an
+/// operation uses the same one: the warm pipeline list is keyed by the
+/// program's bytes and the driver's profile by its path.
+pub fn runner(standard: &Path, wanted: bool) -> PathBuf {
+    pick(standard, wanted && zen5())
+}
+
+fn pick(standard: &Path, zen5: bool) -> PathBuf {
+    let named = standard.file_name().is_some_and(|n| n.eq_ignore_ascii_case("vodka.exe"));
+    let sibling = standard.with_file_name(ZEN5_RUNNER);
+    if zen5 && named && sibling.is_file() && same_build(standard, &sibling) {
+        sibling
+    } else {
+        standard.to_owned()
+    }
+}
+
+fn same_build(a: &Path, b: &Path) -> bool {
+    let id = crate::updater::installed_build_id;
+    matches!((id(a), id(b)), (Some(a), Some(b)) if a == b)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_zen5_core_runs_only_when_asked_for_and_of_the_same_build() {
+        let dir = tempfile::tempdir().unwrap();
+        let standard = dir.path().join("vodka.exe");
+        let zen5 = dir.path().join(ZEN5_RUNNER);
+        let one = b"MZ...VODKA-BUILD-ID:123456789abc-20261212000000;";
+        std::fs::write(&standard, one).unwrap();
+        assert_eq!(pick(&standard, true), standard, "no Zen 5 build there");
+        std::fs::write(&zen5, b"MZ...VODKA-BUILD-ID:123456789abc-20261212000001;").unwrap();
+        assert_eq!(pick(&standard, true), standard, "left over from another build");
+        std::fs::write(&zen5, b"MZ no build id").unwrap();
+        assert_eq!(pick(&standard, true), standard, "no build id");
+        std::fs::write(&zen5, one).unwrap();
+        assert_eq!(pick(&standard, true), zen5);
+        assert_eq!(pick(&standard, false), standard);
+        assert_eq!(runner(&standard, false), standard);
+        let custom = dir.path().join("my-core.exe");
+        std::fs::write(&custom, one).unwrap();
+        assert_eq!(pick(&custom, true), custom, "a core the user chose by hand");
+    }
 
     #[test]
     fn unsupported_cpu_only_blocks_identified_v3_runners() {

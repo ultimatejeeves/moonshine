@@ -505,7 +505,9 @@ pub(crate) fn run_checks(config: &Config, root: &Path, console: &str, texture: &
     checks.extend(check_driver(&facts));
     checks.extend(check_preset(&facts, console, texture));
     checks.push(check_pagefile(&facts));
-    if let Ok(exe) = setup_runner(&config.paths.larp_exe) {
+    // The core Play starts: the driver's profile and the GPU preference are kept by path.
+    let runner = crate::cpu::runner(&config.paths.larp_exe, config.launch.zen5_build);
+    if let Ok(exe) = setup_runner(&runner) {
         if let Some(reason) = crate::cpu::incompatibility(exe) {
             checks.push(cpu_check(reason));
         } else {
@@ -552,7 +554,8 @@ fn pagefile_fix_script(sys_drive: &str) -> String {
 /// Applies the system fix of check `id` (the preset is the frontend's).
 pub(crate) fn apply(id: &str, config: &Config, root: &Path) -> Result<String> {
     let _installation = crate::instance::lock_setup(id, root, config)?;
-    match setup_fix(id, &config.paths.larp_exe)? {
+    let runner = crate::cpu::runner(&config.paths.larp_exe, config.launch.zen5_build);
+    match setup_fix(id, &runner)? {
         SetupFix::Pagefile => {
             let sys_drive = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into());
             elevated_powershell(&pagefile_fix_script(&sys_drive))?;
