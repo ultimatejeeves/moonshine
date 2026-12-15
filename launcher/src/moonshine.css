@@ -252,3 +252,14 @@
   flex-shrink: 0;
   white-space: nowrap;
 }
+
+/* The icon-only rail has room for one letter of the name, not nine. The full name stays for screen readers. */
+@media (max-width: 820px) {
+  .wordmark-name {
+    font-size: 0;
+  }
+
+  .wordmark-name::first-letter {
+    font-size: 30px;
+  }
+}

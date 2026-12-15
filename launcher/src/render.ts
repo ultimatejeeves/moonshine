@@ -212,6 +212,14 @@ function runtimeNote(id: 'dlss' | 'xess'): string {
   if (settingValue('frame_generator') !== 'dlss' || getFieldDimState('frame_generator').disabled) return ''
   const stack = dlssFgStackState()
   if (!isNvidiaGpu() || !stack.checked || (stack.streamlineReady && stack.mfgReady)) return ''
+  // RTX 50 cards generate frames without the unlocker: only Streamline is worth a word there.
+  if (/RTX\s*50\d0/i.test(state.hardware?.gpu ?? '')) {
+    if (stack.streamlineReady) return ''
+    return `<div class="quick-runtime" role="note">
+      <span>${tx('Install {0} to use this option.', 'Streamline')}</span>
+      <button class="btn sm" type="button" data-runtime="streamline" data-unavailable="${!state.config.paths.larpExe}">${tx('Install')}</button>
+    </div>`
+  }
   return `<div class="quick-runtime" role="note">
     <span>${tx("RTX 20/30/40 needs Streamline and MFG-Unlocker for DLSS Frame Generation. Until they're installed, the game uses FSR.")}</span>
     <button class="btn sm" type="button" data-action="install-dlss-fg">${tx('Install')}</button>

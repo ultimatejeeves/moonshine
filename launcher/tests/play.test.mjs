@@ -205,7 +205,7 @@ test('busy footer identifies the package and percentage regardless of prior fail
 })
 
 test('inline downloads require a known missing runtime and never offer DLSS on another GPU', () => {
-  const s = fixture()
+  const s = fixture(true, 'NVIDIA GeForce RTX 4070 Ti SUPER', 16)
   assert.equal(s.runtimeNote('dlss'), '')
   s.runtimesChecked = true
   s.packages = [{ id: 'xess', status: 'Missing' }]
@@ -222,9 +222,22 @@ test('inline downloads require a known missing runtime and never offer DLSS on a
   assert.equal(s.runtimeNote('dlss'), '')
 })
 
+test('an RTX 50 card is asked for Streamline alone, never for the unlocker', () => {
+  const s = fixture()
+  s.runtimesChecked = true
+  s.hardware = { ...s.hardware, gpu: 'NVIDIA GeForce RTX 5090' }
+  Object.assign(s.values, { frame_generator: 'dlss', frame_generation: '4x' })
+  s.packages = [{ id: 'dlss', status: 'Verified' }, { id: 'streamline', status: 'Verified' }, { id: 'mfg', status: 'Missing' }]
+  assert.equal(s.runtimeNote('dlss'), '')
+  s.packages[1].status = 'Missing'
+  const note = s.runtimeNote('dlss')
+  assert.match(note, /data-runtime="streamline"/)
+  assert.doesNotMatch(note, /RTX 20|install-dlss-fg/)
+})
+
 test('Play and Settings install only missing components and preserve a custom graphics mix', async () => {
   for (const tab of ['Play', 'Settings']) {
-    const s = fixture()
+    const s = fixture(true, 'NVIDIA GeForce RTX 4070 Ti SUPER', 16)
     s.tab = tab
     s.runtimesChecked = true
     s.packages = [{ id: 'dlss', status: 'Verified' }, { id: 'mfg', status: 'Installed' }, { id: 'streamline', status: 'Missing' }]

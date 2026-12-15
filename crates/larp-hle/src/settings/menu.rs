@@ -1236,7 +1236,7 @@ fn title_bar(page: usize, at: usize, of: usize) -> Vec<Row> {
     vec![
         row(
             Band::Title,
-            vec![span(1, "Moonshine settings", Tone::Heading), span(WHEN_AT - 4, "LB/RB or Tab: next tab", Tone::Dim)],
+            vec![span(1, "Moonshine settings", Tone::Heading), span(WHEN_AT - 8, "LB/RB or Tab: next tab", Tone::Dim)],
         ),
         row(Band::Plain, strip),
         rule(),
@@ -2088,6 +2088,19 @@ mod tests {
         act_on(&mut s, PREV_PAGE);
         assert_eq!(s.menu.page, CONTROLS_PAGE);
         assert!(s.menu.open);
+    }
+
+    /// Nothing in the head of any tab runs past the panel's edge, where it would be cut.
+    #[test]
+    fn every_tabs_head_fits_the_panel() {
+        for page in 0..TABS.len() {
+            for row in title_bar(page, 98, 99) {
+                for span in &row.spans {
+                    let end = usize::from(span.column) + span.text.chars().count();
+                    assert!(end < usize::from(COLUMNS), "`{}` ends at column {end}", span.text);
+                }
+            }
+        }
     }
 
     #[test]
