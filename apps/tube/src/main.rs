@@ -39,7 +39,7 @@ mod app {
         AddScriptToExecuteOnDocumentCreatedCompletedHandler, CallDevToolsProtocolMethodCompletedHandler, CoTaskMemPWSTR,
         CoreWebView2EnvironmentOptions, CreateCoreWebView2ControllerCompletedHandler,
         CreateCoreWebView2EnvironmentCompletedHandler, ExecuteScriptCompletedHandler, NewWindowRequestedEventHandler,
-        WebMessageReceivedEventHandler,
+        ScriptDialogOpeningEventHandler, WebMessageReceivedEventHandler,
     };
     use windows::Win32::Foundation::{E_POINTER, HINSTANCE, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
@@ -225,6 +225,40 @@ mod app {
             }
         }
 
+        /// Opens the page again, as the browser it has just become gets it (a
+        /// phone's, a desktop's): at the track it plays, where the page
+        /// script knows one, so that what was picked in the window on the
+        /// desktop is what plays on once the window is put away; else the
+        /// page as it is, loaded again.
+        fn reopen(&self) {
+            let webview = self.webview.clone();
+            let handler = ExecuteScriptCompletedHandler::create(Box::new(move |result, json| {
+                // The script's value is a JSON string: an address of the
+                // sites' own, with nothing in it that JSON writes otherwise.
+                let url = result.ok().and_then(|()| {
+                    let url = json.trim().strip_prefix('"')?.strip_suffix('"')?;
+                    (url.starts_with("https://") && url.len() <= 600 && !url.contains(['"', '\\', ' '])).then(|| url.to_string())
+                });
+                // SAFETY: the handler runs on the webview's thread.
+                let done = unsafe {
+                    match &url {
+                        Some(url) => webview.Navigate(&HSTRING::from(url.as_str())),
+                        None => webview.Reload(),
+                    }
+                };
+                if let Err(e) = done {
+                    println!("error reopen: {e}");
+                }
+                Ok(())
+            }));
+            // SAFETY: this thread's webview; the string lives through the call.
+            let asked = unsafe { self.webview.ExecuteScript(&HSTRING::from("window.__vt && __vt.here ? __vt.here() : ''"), &handler) };
+            if asked.is_err() {
+                // SAFETY: as above.
+                let _ = unsafe { self.webview.Reload() };
+            }
+        }
+
         /// The page's scale and its size in its own units, as a phone.
         fn phone(&self) -> (f64, f64, f64) {
             let scale = (f64::from(self.size.0) / PHONE_WIDTH).clamp(1.0, 3.0);
@@ -350,15 +384,13 @@ mod app {
                 "show" => {
                     self.show();
                     // The page as a desktop browser gets it.
-                    // SAFETY: this thread's webview.
-                    let _ = unsafe { self.webview.Reload() };
+                    self.reopen();
                     println!("shown");
                 }
                 "hide" => {
                     if self.shown {
                         self.put_away();
-                        // SAFETY: as above.
-                        let _ = unsafe { self.webview.Reload() };
+                        self.reopen();
                     }
                     println!("hidden");
                 }
@@ -550,6 +582,11 @@ mod app {
             let settings = webview.Settings()?;
             settings.SetIsStatusBarEnabled(false)?;
             settings.SetAreDefaultContextMenusEnabled(false)?;
+            // No dialog boxes of the browser's own: one that comes up while
+            // the window is away is seen by nobody, and the page stands
+            // still behind it until it is answered (`ScriptDialogOpening`
+            // below answers instead).
+            settings.SetAreDefaultScriptDialogsEnabled(false)?;
             webview
         };
         if options.muted {
@@ -593,6 +630,30 @@ mod app {
                             }
                         } else if args.WebMessageAsJson(&mut message).is_ok() {
                             println!("state {}", CoTaskMemPWSTR::from(message));
+                        }
+                    }
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+            // A page's dialog box is answered here, at once. "Leave site?"
+            // (YouTube Music asks it when a page that plays is left or
+            // loaded again): yes. A notice: read. A question or a prompt is
+            // left unanswered, which the page takes as a no.
+            webview.add_ScriptDialogOpening(
+                &ScriptDialogOpeningEventHandler::create(Box::new(|_webview, args| {
+                    if let Some(args) = args {
+                        let mut kind = COREWEBVIEW2_SCRIPT_DIALOG_KIND::default();
+                        args.Kind(&mut kind)?;
+                        let (name, accept) = match kind {
+                            COREWEBVIEW2_SCRIPT_DIALOG_KIND_BEFOREUNLOAD => ("leave", true),
+                            COREWEBVIEW2_SCRIPT_DIALOG_KIND_ALERT => ("notice", true),
+                            COREWEBVIEW2_SCRIPT_DIALOG_KIND_CONFIRM => ("question", false),
+                            _ => ("prompt", false),
+                        };
+                        println!("dialog {name}: {}", if accept { "accepted" } else { "declined" });
+                        if accept {
+                            args.Accept()?;
                         }
                     }
                     Ok(())

@@ -11,6 +11,11 @@
     } catch (e) {}
   };
 
+  // The page is never asked "Leave site?": the helper's window is away, and
+  // nobody would see the question (YouTube Music asks it while it plays).
+  // This is added before the page's own listeners, so theirs are not run.
+  window.addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true);
+
   // What the page plays: the element that plays now, else the one last
   // played through this, else one that has something loaded.
   let last = null;
@@ -26,12 +31,39 @@
   };
   const loaded = (m) => !!m && !!m.currentSrc;
 
-  // How loud it plays, 0 to 1 (`vt.volume`); null: as the page has it.
+  // The element's volume is this script's alone. The sites' players set it
+  // themselves, at each new track and again a moment into it (to the page's
+  // own: full, or near it), so what a page sets is kept aside, and read back
+  // by the page as if it had been done, while the element plays as loud as
+  // the stereo says: `level`, 0 to 1, from `vt.volume` (null until then: as
+  // the page has it).
+  const own = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+  const pages = new WeakMap();
+  const heard = (m) => own.get.call(m);
+  const hear = (m, v) => own.set.call(m, Math.max(0, Math.min(1, v)));
   let level = null;
-  // A fade is a ramp of the element's own volume; the volume the page had
-  // set is kept in `full` and put back when a fade out ends.
+  const wanted = (m) => (level !== null ? level : pages.has(m) ? pages.get(m) : heard(m));
+  // A fade is a ramp of the element's volume: `timer` while one runs,
+  // `rising` when it is a fade in.
   let timer = 0;
-  let full = null;
+  let rising = false;
+  Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+    configurable: true,
+    enumerable: own.enumerable,
+    get() {
+      return pages.has(this) ? pages.get(this) : own.get.call(this);
+    },
+    set(v) {
+      const n = Number(v);
+      if (!(this instanceof HTMLMediaElement) || !(n >= 0 && n <= 1)) {
+        // Refused as the browser refuses it.
+        own.set.call(this, v);
+        return;
+      }
+      pages.set(this, n);
+      if (level === null && timer === 0) own.set.call(this, n);
+    },
+  });
   const stop = () => {
     if (timer) {
       clearInterval(timer);
@@ -40,16 +72,17 @@
   };
   const ramp = (m, to, ms, done) => {
     stop();
-    const from = m.volume;
+    const from = heard(m);
     if (!(ms > 0) || from === to) {
-      m.volume = to;
+      hear(m, to);
       if (done) done();
       return;
     }
     const t0 = performance.now();
+    rising = to > from;
     timer = setInterval(() => {
       const k = Math.min(1, (performance.now() - t0) / ms);
-      m.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+      hear(m, from + (to - from) * k);
       if (k >= 1) {
         stop();
         if (done) done();
@@ -85,24 +118,20 @@
   vt.play = (ms) => {
     const m = media();
     if (!loaded(m)) return 'nothing to play';
-    const target = level !== null ? level : full === null ? m.volume : full;
-    full = null;
     if (m.paused) {
-      if (ms > 0) m.volume = 0;
+      if (ms > 0) hear(m, 0);
       const p = m.play();
       if (p && p.catch) p.catch(() => {});
     }
-    ramp(m, target, ms);
+    ramp(m, wanted(m), ms);
     return 'playing';
   };
   vt.pause = (ms) => {
     const m = media();
     if (!m || m.paused) return 'not playing';
-    if (full === null) full = m.volume;
     ramp(m, 0, ms, () => {
       m.pause();
-      if (full !== null) m.volume = full;
-      full = null;
+      hear(m, wanted(m));
     });
     return 'pausing';
   };
@@ -113,22 +142,56 @@
     const m = media();
     return m && !m.paused && timer === 0 ? vt.pause(ms) : vt.play(ms);
   };
+  // `to` is where the knob stands, 0 to 1. The element's volume is a plain
+  // factor, and a factor's half is heard as only a little quieter, so the
+  // knob's square is set: each step is heard as about the same step.
   vt.volume = (to) => {
-    level = Math.max(0, Math.min(1, to));
+    const knob = Math.max(0, Math.min(1, to));
+    level = knob * knob;
     const m = media();
-    if (m && timer === 0 && full === null) m.volume = level;
+    if (m && timer === 0) hear(m, level);
+    else if (m && rising) ramp(m, level, 150);
     return level;
   };
-  // What starts by itself (the next track, another page's player) plays as
-  // loud as was set.
-  document.addEventListener(
-    'playing',
-    (e) => {
-      const m = e.target;
-      if (level !== null && timer === 0 && full === null && m && typeof m.volume === 'number' && m.volume !== level) m.volume = level;
-    },
-    true,
-  );
+  // How loud the element really plays (what the page reads is its own).
+  vt.heard = () => {
+    const m = media();
+    return m ? heard(m) : null;
+  };
+  // What starts by itself (the next track, another element, another page's
+  // player) plays as loud as was set, from before its first sound.
+  const keep = (e) => {
+    const m = e.target;
+    if (level !== null && timer === 0 && m instanceof HTMLMediaElement && heard(m) !== level) hear(m, level);
+  };
+  for (const type of ['loadstart', 'play', 'playing']) document.addEventListener(type, keep, true);
+
+  // The address that opens what plays now, for the page to be opened again
+  // as another browser's (the helper's window shown or put away): the
+  // player's own track and list, which the page's address need not have (a
+  // desktop's YouTube Music plays on while other pages are looked at).
+  // Empty when nothing of the sites' plays.
+  vt.here = () => {
+    try {
+      if (!/^(music|m|www)\.youtube\.com$/.test(location.hostname)) return '';
+      const u = new URL(location.href);
+      const watch = u.pathname === '/watch';
+      const ad = !!document.querySelector('.ad-showing, .ytp-ad-player-overlay, .ytp-ad-player-overlay-layout');
+      const p = document.getElementById('movie_player');
+      const data = !ad && p && typeof p.getVideoData === 'function' ? p.getVideoData() : null;
+      const id = (data && data.video_id) || (watch ? u.searchParams.get('v') : '');
+      if (!id || !/^[\w-]{6,20}$/.test(id)) return '';
+      const list = (data && data.list) || (watch ? u.searchParams.get('list') : '');
+      let to = location.origin + '/watch?v=' + id;
+      if (list && /^[\w-]{2,80}$/.test(list)) to += '&list=' + list;
+      const m = media();
+      const at = !ad && loaded(m) ? Math.floor(m.currentTime) : 0;
+      if (at > 10) to += '&t=' + at;
+      return to;
+    } catch (e) {
+      return '';
+    }
+  };
 
   const click = (selectors) => {
     for (const s of selectors) {
