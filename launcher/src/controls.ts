@@ -511,8 +511,6 @@ export const upscalingTabFields: string[] = [
   'upscaler',
   'upscaler_mode',
   'ray_reconstruction',
-  'neural_rendering',
-  'neural_rendering_scale',
   'dlss_nr',
   'dlss_nr_preset',
   'dlss_nr_style',
@@ -544,6 +542,9 @@ export const gameTabPathKeys: (keyof Paths)[] = ['gameDir', 'larpExe', 'dataDir'
 
 /** Advanced tuning fields moved cleanly out of everyday tabs. */
 export const advancedEngineFields: string[] = [
+  // Upstream's own DLSS 5 path. Moonshine's is `dlss_nr`, on the upscaling page.
+  'neural_rendering',
+  'neural_rendering_scale',
   'dlssPreset',
   'dlssInt8',
   'upscaler_sharpener',

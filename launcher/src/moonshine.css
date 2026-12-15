@@ -239,3 +239,9 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+/* --- Settings: a two-digit change count stays on one line -------------------- */
+.settings-sections [role="tab"] > b {
+  flex-shrink: 0;
+  white-space: nowrap;
+}

@@ -21,7 +21,7 @@ type Profile = {
 const profiles: Profile[] = (() => {
   // The DLSS 5 options the two presets below share; the same values as the F10 menu's presets of these names.
   const dlss5 = {
-    ray_reconstruction: 'on', dlss_nr: 'on', dlss_nr_style: 'natural', dlss_nr_skin_structure: '0.5',
+    ray_reconstruction: 'on', neural_rendering: 'off', dlss_nr: 'on', dlss_nr_style: 'natural', dlss_nr_skin_structure: '0.5',
     dlss_nr_blend: 'direct', dlss_nr_passes: '1x', dlss_nr_hdr_bridge: 'on', dlss_nr_hdr_fade: '1-2',
   }
   return [
