@@ -14,7 +14,7 @@ body:
     attributes:
       label: Moonshine version
       description: Include the release tag or build ID. On Windows, check the bottom of the launcher sidebar.
-      placeholder: Moonshine 0.7.5 beta 1
+      placeholder: Moonshine 0.7.5 beta 2
     validations:
       required: true
 

@@ -18,7 +18,8 @@ Thank you for trying it. So far Moonshine has been run on one PC (Ryzen 7 9800X3
 4. Press Play. With an NVIDIA card Windows may ask for administrator approval once, for a driver setting.
 5. Play for twenty minutes or more: drive fast, walk somewhere busy, see a night. Open `F10`, try another preset, press `F1` for the keys.
 6. Save, quit, start again and check that the save is there.
-7. Ryzen 9000 only: turn **Zen 5 engine** off and on in the launcher, and play the same place with each.
+7. HDR screens only: turn on HDR10, then try the four HDR sliders on the **Display** tab of `F10`. Do they change the picture straight away, and does it look right with DLSS 5 on and off?
+8. Ryzen 9000 only: turn **Zen 5 engine** off and on in the launcher, and play the same place with each.
 
 ## What to send back
 

@@ -48,6 +48,8 @@ I've only measured these on an RTX 5090. The other suggestions are my best guess
 
 `F10` opens a menu with nine tabs: presets, display, upscaling, DLSS 5, world, camera, game detail, expert and controls. Draw distance, crowd and traffic density, depth of field, vignette, motion blur and heat haze are all in there. Two one-click looks, cinematic and clean, sit on top of whatever you're running, and *Original look* puts the game back how it was made.
 
+On an HDR screen, the display tab also has sliders for peak brightness, black level, overall brightness and how bright the HUD is. They change the picture as you move them, so you can set them while you look at the game.
+
 | Key | What it does |
 | --- | --- |
 | `F1` | Shows all the keys |

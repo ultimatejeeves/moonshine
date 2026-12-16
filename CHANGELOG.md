@@ -1,6 +1,6 @@
 # Changelog
 
-## Moonshine 0.7.5 beta 1 with HDR controls (unreleased)
+## Moonshine 0.7.5 beta 2
 
 - HDR peak brightness, black level, brightness and HUD brightness (`hdr_peak_brightness`, `hdr_black_level`, `hdr_brightness`, `hdr_paper_white`), in the launcher and live on the Display tab of the F10 menu. Taken from VODKA 0.7.6 (#1287, #1538); nothing else of 0.7.6 is in this build.
 - The game's HDR settings are refreshed once shortly after the world appears, for starts where HDR comes up dim. `LARP_HDR_REFRESH=0` turns that off.
