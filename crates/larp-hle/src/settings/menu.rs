@@ -137,7 +137,11 @@ fn tab_of(def: &larp_game::settings::Setting) -> Tab {
         | Target::FrameWarpReach => Tab::Upscale,
         Target::TextureDetail | Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity => Tab::World,
         Target::FirstPerson | Target::FirstPersonFov | Target::ScreenEffect(_) => Tab::Camera,
-        Target::DisplayMode | Target::Hdr | Target::PanelScale | Target::OutputSize { .. } => Tab::Display,
+        Target::DisplayMode
+        | Target::Hdr
+        | Target::HdrPaperWhite
+        | Target::PanelScale
+        | Target::OutputSize { .. } => Tab::Display,
         Target::Field { .. } => match def.key {
             "taa" | "motion_blur" | "motion_blur_limit" | "motion_blur_scale" => Tab::Camera,
             "scaling_mode" | "sync_interval" => Tab::Expert,
@@ -1490,7 +1494,7 @@ fn show(s: &mut State) {
                 format!("Fixed by {var}={text} in the environment; the file's value is not used."),
                 Tone::Fixed,
                 if o.def.target == Target::UpscalerScale {
-                    super::ours_status(o.def.target)
+                    super::ours_status(o.def)
                 } else {
                     String::new()
                 },
@@ -1505,7 +1509,7 @@ fn show(s: &mut State) {
                 let running = if o.wanted != o.running && !matches!(when, When::Now | When::Reset) {
                     format!("This run: {}.", o.text(o.running))
                 } else {
-                    super::ours_status(o.def.target)
+                    super::ours_status(o.def)
                 };
                 (file::when(when), tone, running)
             }
@@ -2027,6 +2031,20 @@ mod tests {
         }
         assert_eq!(TABS[GAME_PAGE].0, Tab::Game);
         assert_eq!(TABS[EXPERT_PAGE].0, Tab::Expert);
+    }
+
+    #[test]
+    fn the_hdr_sliders_follow_the_hdr_switch_on_the_display_tab() {
+        let keys: Vec<_> = larp_game::settings::SETTINGS
+            .iter()
+            .filter(|def| tab_of(def) == Tab::Display && !def.at_launch() && !def.ini_only())
+            .map(|def| def.key)
+            .collect();
+        let hdr = keys.iter().position(|&k| k == "hdr").unwrap();
+        assert_eq!(
+            keys[hdr..hdr + 5],
+            ["hdr", "hdr_peak_brightness", "hdr_black_level", "hdr_brightness", "hdr_paper_white"]
+        );
     }
 
     #[test]

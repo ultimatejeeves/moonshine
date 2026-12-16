@@ -10,7 +10,7 @@
 //! Nothing is drawn, and the present reads one flag, while none shows.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::Win32::Graphics::Dxgi::Common::*;
@@ -194,17 +194,24 @@ struct Pq {
     code: Vec<u16>,
 }
 
-fn pq() -> &'static Pq {
-    static PQ: OnceLock<Pq> = OnceLock::new();
-    PQ.get_or_init(|| {
-        let white = f64::from(crate::hdr::paper_white());
-        Pq {
-            linear: std::array::from_fn(|v| (v as f32 / 255.0).powf(2.2)),
-            code: (0..=u16::MAX)
-                .map(|i| (pq_encode(f64::from(i) / 65535.0 * white) * 1023.0).round() as u16)
-                .collect(),
-        }
-    })
+/// The table for `white` nits, made again when the HUD brightness changes.
+fn pq(white: f32) -> Arc<Pq> {
+    static PQ: Mutex<Option<(u32, Arc<Pq>)>> = Mutex::new(None);
+    let mut kept = PQ.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((bits, table)) = kept.as_ref()
+        && *bits == white.to_bits()
+    {
+        return table.clone();
+    }
+    let nits = f64::from(white);
+    let table = Arc::new(Pq {
+        linear: std::array::from_fn(|v| (v as f32 / 255.0).powf(2.2)),
+        code: (0..=u16::MAX)
+            .map(|i| (pq_encode(f64::from(i) / 65535.0 * nits) * 1023.0).round() as u16)
+            .collect(),
+    });
+    *kept = Some((white.to_bits(), table.clone()));
+    table
 }
 
 /// SMPTE ST 2084 inverse EOTF: nits (0 to 10000) to the 0 to 1 PQ signal.
@@ -243,23 +250,23 @@ fn halves() -> &'static [u16; 256] {
 /// `pitch * height` bytes, `pitch` at least `width * texel.bytes()`.
 pub(crate) unsafe fn encode(from: &[u8], width: u32, height: u32, texel: Texel, hdr: bool, to: *mut u8, pitch: usize) {
     let width = width as usize;
+    let table = (hdr && texel == Texel::Rgb10a2).then(|| pq(crate::hdr::paper_white()));
     for y in 0..height as usize {
         let row = &from[y * width * 4..(y + 1) * width * 4];
         // SAFETY: inside the caller's rows.
         let out = unsafe { to.add(y * pitch) };
-        match texel {
+        match (texel, table.as_deref()) {
             // SAFETY (each arm): `x` is below the width, so the write lies
             // in this row.
-            Texel::Bgra8 => unsafe {
+            (Texel::Bgra8, _) => unsafe {
                 std::ptr::copy_nonoverlapping(row.as_ptr(), out, width * 4);
             },
-            Texel::Rgba8 => {
+            (Texel::Rgba8, _) => {
                 for (x, p) in row.chunks_exact(4).enumerate() {
                     unsafe { out.add(4 * x).cast::<[u8; 4]>().write_unaligned([p[2], p[1], p[0], 255]) };
                 }
             }
-            Texel::Rgb10a2 if hdr => {
-                let pq = pq();
+            (Texel::Rgb10a2, Some(pq)) => {
                 for (x, p) in row.chunks_exact(4).enumerate() {
                     let lin = [pq.linear[p[2] as usize], pq.linear[p[1] as usize], pq.linear[p[0] as usize]];
                     let code = |m: &[f32; 3]| {
@@ -270,13 +277,13 @@ pub(crate) unsafe fn encode(from: &[u8], width: u32, height: u32, texel: Texel, 
                     unsafe { out.add(4 * x).cast::<u32>().write_unaligned(v) };
                 }
             }
-            Texel::Rgb10a2 => {
+            (Texel::Rgb10a2, None) => {
                 for (x, p) in row.chunks_exact(4).enumerate() {
                     let ten = |v: u8| u32::from(v) * 1023 / 255;
                     unsafe { out.add(4 * x).cast::<u32>().write_unaligned(ten(p[2]) | ten(p[1]) << 10 | ten(p[0]) << 20 | 3 << 30) };
                 }
             }
-            Texel::Rgba16f => {
+            (Texel::Rgba16f, _) => {
                 let h = halves();
                 for (x, p) in row.chunks_exact(4).enumerate() {
                     let v = [h[p[2] as usize], h[p[1] as usize], h[p[0] as usize], 0x3C00];
@@ -310,6 +317,14 @@ mod tests {
         let mut out = [0u32; 2];
         unsafe { encode(&from, 2, 1, Texel::Rgb10a2, false, out.as_mut_ptr().cast(), 8) };
         assert_eq!(out, [3 << 30, 0xFFFF_FFFF]);
+    }
+
+    #[test]
+    fn the_hdr_table_follows_the_hud_brightness() {
+        let top = |white| *pq(white).code.last().unwrap();
+        let (low, high) = (top(80.0), top(500.0));
+        assert!(low < high, "{low} {high}");
+        assert_eq!(top(80.0), low);
     }
 
     #[test]
