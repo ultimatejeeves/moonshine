@@ -27,6 +27,7 @@ import { state } from '../state'
 import { type LogLine, type ProcessKind } from '../types'
 import { esc, renderSwitch } from '../ui'
 import { type Page, views } from '../views'
+import { renderFitHint } from '../vram-fit'
 import { firstRunSubtitle, refreshFirstRun, renderFirstRunSetup, showFirstRun, updateFirstRunActions } from './first-run'
 
 function resetLiveMetrics(kind: ProcessKind): void {
@@ -232,7 +233,7 @@ function renderQuickGraphicsInner(): string {
       <div class="quick-pair">${control}</div>
       ${note}
     </div>`
-  return `<div class="preset-block">
+  return `${renderFitHint()}<div class="preset-block">
     ${preset.control}
     <p class="preset-hint">${esc(preset.hint)}${overrides}</p>
   </div>

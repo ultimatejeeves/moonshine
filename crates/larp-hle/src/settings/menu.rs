@@ -17,7 +17,7 @@ mod fov;
 use std::time::{Duration, Instant};
 
 use larp_game::settings::{Page, Target, When};
-use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
+use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone, advisor};
 
 use crate::modules::gameinput::mnk;
 use crate::vehicle::AutoCenterMode;
@@ -89,7 +89,7 @@ enum Tab {
 /// line about what is on it.
 const TABS: [(Tab, &str, &str); 9] = [
     (Tab::Presets, "Presets", "One choice sets a group of options; each stays yours to adjust."),
-    (Tab::Display, "Display", "The window, HDR, frame-rate cap and brightness."),
+    (Tab::Display, "Display", "The window, HDR, frame-rate cap, brightness and overlays."),
     (Tab::Upscale, "Upscale", "Upscaling, ray reconstruction, frame generation and latency."),
     (Tab::Dlss5, "DLSS 5", "Neural Rendering of the finished picture. F11 turns it on and off."),
     (Tab::World, "World", "How far and how much of the world is drawn."),
@@ -101,7 +101,13 @@ const TABS: [(Tab, &str, &str); 9] = [
 const PAGE_COUNT: usize = TABS.len();
 const PRESETS_PAGE: usize = 0;
 #[cfg(test)]
+const DISPLAY_PAGE: usize = 1;
+#[cfg(test)]
+const UPSCALE_PAGE: usize = 2;
+#[cfg(test)]
 const WORLD_PAGE: usize = 4;
+#[cfg(test)]
+const CAMERA_PAGE: usize = 5;
 #[cfg(test)]
 const GAME_PAGE: usize = 6;
 #[cfg(test)]
@@ -137,7 +143,12 @@ fn tab_of(def: &larp_game::settings::Setting) -> Tab {
         | Target::FrameWarpReach => Tab::Upscale,
         Target::TextureDetail | Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity => Tab::World,
         Target::FirstPerson | Target::FirstPersonFov | Target::ScreenEffect(_) => Tab::Camera,
-        Target::DisplayMode | Target::Hdr | Target::PanelScale | Target::OutputSize { .. } => Tab::Display,
+        Target::DisplayMode
+        | Target::Hdr
+        | Target::HdrPaperWhite
+        | Target::PanelScale
+        | Target::PerfAlerts
+        | Target::OutputSize { .. } => Tab::Display,
         Target::Field { .. } => match def.key {
             "taa" | "motion_blur" | "motion_blur_limit" | "motion_blur_scale" => Tab::Camera,
             "scaling_mode" | "sync_interval" => Tab::Expert,
@@ -587,7 +598,7 @@ pub(super) struct Menu {
     /// While a value is being chosen: its index in the option's picks
     /// (0 the default on settings pages).
     edit: Option<usize>,
-    /// Present only while the FOV row is visible in the Picture panel.
+    /// Present only while the FOV row is visible on the Camera tab.
     slider: Option<fov::Slider>,
     /// While listening for a key or Mouse1..Mouse5 click to rebind.
     rebind: Option<Rebind>,
@@ -599,6 +610,9 @@ pub(super) struct Menu {
     swallow: Option<CloseHold>,
     /// A line for the next panel (status / feedback note).
     note: Option<String>,
+    /// The advisor's generation the `Limiter:` row was drawn at
+    /// (`larp_gpu::overlay::advisor::generation`).
+    limiter_seen: u64,
 }
 
 /// The options on tab `page`, by index into the state's: not one given at
@@ -807,7 +821,9 @@ fn poll(s: &mut State, held: u32, anything: bool, raw_vks: &[u8]) -> bool {
         if s.menu.open {
             show(s);
         }
-    } else if fov::mouse(s) {
+    } else if fov::mouse(s) || s.menu.limiter_seen != advisor::generation() {
+        // The `Limiter:` row follows the advisor's samples (twice a
+        // second at most, only when its text changed).
         show(s);
     }
     true
@@ -1221,7 +1237,7 @@ fn when_text(when: When) -> (&'static str, Tone) {
 }
 
 /// The head of every tab's panel: the title, the tab strip with tab `page`
-/// marked, what the tab is about with the cursor's place (`at` of `of`),
+/// marked, what limits the frame rate now, what the tab is about with the cursor's place (`at` of `of`),
 /// and a rule.
 fn title_bar(page: usize, at: usize, of: usize) -> Vec<Row> {
     let mut strip = Vec::new();
@@ -1239,10 +1255,22 @@ fn title_bar(page: usize, at: usize, of: usize) -> Vec<Row> {
             vec![span(1, "Moonshine settings", Tone::Heading), span(WHEN_AT - 8, "LB/RB or Tab: next tab", Tone::Dim)],
         ),
         row(Band::Plain, strip),
+        limiter_row(),
         rule(),
         row(Band::Plain, vec![span(1, TABS[page].2, Tone::Dim), span(WHEN_AT + 10, place, Tone::Dim)]),
         rule(),
     ]
+}
+
+/// Where the `Limiter:` row's text starts: after its label, the text has
+/// [`advisor::SUMMARY_MOST`] columns.
+const LIMITER_AT: u16 = 10;
+
+/// What limits the frame rate now (`larp_gpu::overlay::advisor`), under
+/// the title on every page, so opening F10 says what to change.
+fn limiter_row() -> Row {
+    let (text, tone) = advisor::limiter();
+    row(Band::Plain, vec![span(1, "Limiter:", Tone::Dim), span(LIMITER_AT, text, tone)])
 }
 
 fn control_row_view(r: ControlRow) -> (&'static str, String, &'static str, &'static str) {
@@ -1416,6 +1444,7 @@ fn show_controls(s: &State) {
 /// The panel for the menu as it stands, shown from the next present.
 fn show(s: &mut State) {
     let page = s.menu.page;
+    s.menu.limiter_seen = advisor::generation();
     let mut previous = s.menu.slider.take();
     if page == CONTROLS_PAGE {
         show_controls(s);
@@ -1490,7 +1519,7 @@ fn show(s: &mut State) {
                 format!("Fixed by {var}={text} in the environment; the file's value is not used."),
                 Tone::Fixed,
                 if o.def.target == Target::UpscalerScale {
-                    super::ours_status(o.def.target)
+                    super::ours_status(o.def)
                 } else {
                     String::new()
                 },
@@ -1505,7 +1534,7 @@ fn show(s: &mut State) {
                 let running = if o.wanted != o.running && !matches!(when, When::Now | When::Reset) {
                     format!("This run: {}.", o.text(o.running))
                 } else {
-                    super::ours_status(o.def.target)
+                    super::ours_status(o.def)
                 };
                 (file::when(when), tone, running)
             }
@@ -1559,6 +1588,73 @@ mod tests {
             live: false,
             applied: false,
         }
+    }
+
+    fn menu_with_options() -> State {
+        let mut s = open_menu();
+        s.opts = crate::settings::options(&s.path, &s.file);
+        s
+    }
+
+    #[test]
+    fn the_hdr_sliders_and_the_alerts_are_on_the_display_tab() {
+        let s = menu_with_options();
+        let keys: Vec<_> = on_page(&s, DISPLAY_PAGE).into_iter().map(|i| s.opts[i].def.key).collect();
+        let hdr = keys.iter().position(|&k| k == "hdr").unwrap();
+        assert_eq!(
+            keys[hdr..hdr + 5],
+            ["hdr", "hdr_peak_brightness", "hdr_black_level", "hdr_brightness", "hdr_paper_white"]
+        );
+        assert!(keys.contains(&"panel_scale") && keys.contains(&"perf_alerts"));
+        // What the alerts' last line says about where to turn them off.
+        assert_eq!(TABS[DISPLAY_PAGE].1, "Display");
+        assert!(advisor::alert_lines(advisor::Cause::Shaders { left: 1 })[2].contains("F10 -> Display -> Perf Alerts"));
+    }
+
+    #[test]
+    fn page_keys_and_arrows_wrap_and_preserve_scroll_positions() {
+        let mut s = menu_with_options();
+        assert_eq!(s.menu.page, 0);
+        for page in 0..PAGE_COUNT {
+            assert_eq!(s.menu.page, page);
+            assert_eq!((s.menu.cursor[page], s.menu.top[page]), (0, 0));
+            act_on(&mut s, UP);
+            assert!(s.menu.cursor[page] > 0, "{page}");
+            act_on(&mut s, NEXT_PAGE);
+        }
+        assert_eq!(s.menu.page, 0);
+        let positions = (s.menu.cursor, s.menu.top);
+        for (action, back) in [(PREV_PAGE, true), (RIGHT, false), (LEFT, true), (NEXT_PAGE, false)] {
+            for step in 1..=PAGE_COUNT {
+                act_on(&mut s, action);
+                assert_eq!(s.menu.page, if back { PAGE_COUNT - step } else { step % PAGE_COUNT });
+                assert_eq!((s.menu.cursor, s.menu.top), positions);
+            }
+        }
+    }
+
+    #[test]
+    fn fov_slider_activates_only_on_the_camera_tab() {
+        let mut s = menu_with_options();
+        show(&mut s);
+        assert!(s.menu.slider.is_none());
+        go_to(&mut s, "first_person_fov");
+        assert_eq!(s.menu.page, CAMERA_PAGE);
+        let row = s.menu.cursor[CAMERA_PAGE];
+        show(&mut s);
+        assert!(s.menu.slider.is_some());
+        act_on(&mut s, CONFIRM);
+        show(&mut s);
+        assert!(s.menu.slider.is_some() && s.menu.edit.is_some());
+        act_on(&mut s, CONFIRM);
+        act_on(&mut s, NEXT_PAGE);
+        show(&mut s);
+        assert!(s.menu.slider.is_none());
+        act_on(&mut s, PREV_PAGE);
+        show(&mut s);
+        assert_eq!(s.menu.cursor[CAMERA_PAGE], row);
+        assert!(s.menu.slider.is_some());
+        overlay::hide();
     }
 
     #[test]
@@ -1944,6 +2040,82 @@ mod tests {
         }
         std::fs::remove_file(path).unwrap();
         std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn the_limiter_row_fits_and_follows_the_advisor() {
+        let r = limiter_row();
+        assert_eq!(r.band, Band::Plain);
+        assert_eq!(r.spans[0].text, "Limiter:");
+        assert!(1 + r.spans[0].text.len() < usize::from(LIMITER_AT));
+        assert_eq!(r.spans[1].column, LIMITER_AT);
+        // Every summary the advisor makes fits the menu's width.
+        assert!(usize::from(LIMITER_AT) + advisor::SUMMARY_MOST <= usize::from(COLUMNS));
+        assert!(r.spans[1].text.chars().count() <= advisor::SUMMARY_MOST);
+        // Drawing records the advisor's generation, so the menu redraws
+        // only when the summary moves.
+        let mut s = open_menu();
+        s.menu.limiter_seen = u64::MAX;
+        show(&mut s);
+        assert_ne!(s.menu.limiter_seen, u64::MAX);
+        s.menu.page = CONTROLS_PAGE;
+        s.menu.limiter_seen = u64::MAX;
+        show(&mut s);
+        assert_ne!(s.menu.limiter_seen, u64::MAX);
+        overlay::hide();
+    }
+
+    #[test]
+    fn upscaler_mode_default_fits_and_resets_without_baking_in_the_profile() {
+        use crate::console::{self, Console};
+        // The profile and frame-reset hooks are process-wide.
+        const CHILD: &str = "LARP_TEST_F10_UPSCALER";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
+                .env(CHILD, "1")
+                .output().unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(output.status.success() && stdout.contains("1 passed;"), "{stdout}{}", String::from_utf8_lossy(&output.stderr));
+            return;
+        }
+        let mut s = open_menu();
+        s.path = std::env::temp_dir().join(format!("larp-upscaler-menu-{}.ini", std::process::id()));
+        let contents = "[picture]\nupscaler = off\nupscaler_mode = performance\n";
+        std::fs::write(&s.path, contents).unwrap();
+        s.file = file::File::parse(contents);
+        s.opts = crate::settings::options(&s.path, &s.file);
+        let i = s.opts.iter().position(|o| o.def.target == Target::UpscalerScale).unwrap();
+        s.opts[i].env = None;
+        let def = s.opts[i].def;
+        assert!(on_page(&s, UPSCALE_PAGE).contains(&i));
+        assert!(wrap(def.about, (COLUMNS - 2) as usize).len() <= ABOUT_ROWS);
+        assert!(def.label.len() < usize::from(VALUE_AT - LABEL_AT));
+        for (profile, label) in [
+            (Console::SeriesX, "default (performance)"),
+            (Console::SeriesS, "default (quality)"),
+            (Console::SeriesX, "default (performance)"),
+        ] {
+            console::set(profile);
+            assert_eq!(s.opts[i].text(None), label);
+            assert!(format!("< {label} >").len() < usize::from(WHEN_AT - VALUE_AT));
+            assert_eq!(s.opts[i].text(s.opts[i].wanted), "performance");
+        }
+        console::set(Console::SeriesS);
+        let mut request = 0_u8;
+        larp_gpu::dlss::reset_hooked(&raw mut request as usize);
+        larp_gpu::dlss::render_thread_hooked();
+        assert_eq!(s.opts[i].when(s.live), When::Reset);
+        let performance = s.opts[i].wanted;
+        for choice in [None, performance, None] {
+            change(&mut s, i, choice);
+            assert_eq!(s.opts[i].running, choice);
+            assert_eq!(s.opts[i].text(choice), if choice.is_some() { "performance" } else { "default (quality)" });
+            let saved = std::fs::read_to_string(&s.path).unwrap();
+            assert!(saved.contains("upscaler = off"));
+            assert_eq!(crate::settings::options(&s.path, &file::File::parse(&saved))[i].running, choice);
+        }
+        std::fs::remove_file(s.path).unwrap();
     }
 
     #[test]

@@ -2,7 +2,8 @@
 //! (`F1`), DLSS 5 on and off, its comparison and its look (`F11` with
 //! Ctrl or Shift), and steps through frame generation, the upscaler's mode
 //! and the quality presets (`F12` with Shift or Ctrl). Each answers with a
-//! short note at the top of the picture.
+//! short note at the top of the picture. `Shift+F1` takes a performance
+//! alert away (`larp_gpu::overlay::advisor`).
 //!
 //! The keys are these unless `hotkeys.ini` beside `settings.ini` names
 //! others, one `action = key` a line: a key's name as in `bindings.ini`,
@@ -37,6 +38,7 @@ enum Action {
     FrameGeneration,
     UpscalerMode,
     Preset,
+    PerfAlerts,
 }
 
 struct Def {
@@ -48,7 +50,7 @@ struct Def {
     default: &'static str,
 }
 
-const ACTIONS: [Def; 7] = [
+const ACTIONS: [Def; 8] = [
     Def { action: Action::KeyCard, name: "key_card", label: "This card", default: "F1" },
     Def { action: Action::Dlss5, name: "dlss5", label: "DLSS 5 on / off", default: "F11" },
     Def { action: Action::Dlss5Compare, name: "dlss5_compare", label: "DLSS 5 side-by-side comparison", default: "Ctrl+F11" },
@@ -56,6 +58,7 @@ const ACTIONS: [Def; 7] = [
     Def { action: Action::FrameGeneration, name: "frame_generation", label: "Frame generation: off, 2x, 3x, 4x", default: "F12" },
     Def { action: Action::UpscalerMode, name: "upscaler_mode", label: "Upscaler: quality, balanced, performance", default: "Shift+F12" },
     Def { action: Action::Preset, name: "preset", label: "Next quality preset", default: "Ctrl+F12" },
+    Def { action: Action::PerfAlerts, name: "perf_alerts", label: "Dismiss a performance alert", default: "Shift+F1" },
 ];
 
 /// The quality presets the preset key steps through, by the menu's names.
@@ -175,6 +178,8 @@ pub(crate) fn load(dir: Option<&Path>) {
         }
         _ => defaults(),
     };
+    let alerts = ACTIONS.iter().position(|def| def.action == Action::PerfAlerts).and_then(|at| keys[at]);
+    overlay::advisor::set_dismiss_key(alerts.map(chord_name));
     *bound() = Some(Bound { keys, file });
 }
 
@@ -212,6 +217,8 @@ fn act(action: Action) -> bool {
         }
         // Only once DLSS 5 is loaded, so its keys stay free for the game otherwise.
         Action::Dlss5 | Action::Dlss5Compare | Action::Dlss5Look if !dlssnr::ready() => return false,
+        // With no alert or limiter bar shown the key stays the game's.
+        Action::PerfAlerts => return overlay::advisor::hotkey(),
         Action::Dlss5 => Some(format!("DLSS 5: {}", if dlssnr::toggle() { "on" } else { "off" })),
         Action::Dlss5Compare => Some(if dlssnr::cycle_split() > 0.0 {
             "DLSS 5 comparison: left half without it".to_owned()
@@ -333,6 +340,8 @@ mod tests {
         assert_eq!(action_on(&keys, chord("Ctrl+F11")), Some(Action::Dlss5Compare));
         assert_eq!(action_on(&keys, chord("Ctrl+Shift+F11")), None);
         assert_eq!(action_on(&keys, chord("Alt+F1")), None);
+        // The alerts name the key that is theirs.
+        assert_eq!(action_on(&keys, chord(overlay::advisor::DISMISS_KEY)), Some(Action::PerfAlerts));
     }
 
     #[test]
