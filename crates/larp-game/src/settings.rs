@@ -102,17 +102,21 @@ pub enum Target {
     WaitPipelines,
     /// Live override of the launcher rain fix. Default follows LARP_RAIN_FIX.
     RainFix,
+    /// When the performance advisor shows alerts or its limiter bar
+    /// (`larp_gpu::overlay::advisor::Mode`): 0 off, 1 auto (problems only,
+    /// default), 2 always.
+    PerfAlerts,
 }
 
 impl Target {
     /// The text of what the layer does with one of its own options left
-    /// at default; `None` for a field of the title's, whose default is the
-    /// title's value.
+    /// at default. Title fields and profile-dependent options have no
+    /// single fixed value.
     pub const fn layer_default(self) -> Option<&'static str> {
         match self {
             Target::Field { .. } | Target::OutputSize { .. } => None,
             Target::Upscaler => Some("DLSS where the card has it, else FSR"),
-            Target::UpscalerScale => Some("performance"),
+            Target::UpscalerScale => None,
             Target::Sharpening => Some("0.2"),
             Target::RayReconstruction => Some("off"),
             Target::NeuralRendering => Some("off"),
@@ -131,6 +135,7 @@ impl Target {
             Target::Hdr => Some("off"),
             Target::HdrPaperWhite => Some("150"),
             Target::RainFix => Some("launcher"),
+            Target::PerfAlerts => Some("auto"),
             Target::DrawScale | Target::CrowdDensity | Target::TrafficDensity | Target::PanelScale => Some("100%"),
             Target::DlssNr(nr) => Some(nr.layer_default()),
             Target::DlssPreset => Some("K"),
@@ -166,6 +171,7 @@ impl Target {
             | Target::TrafficDensity
             | Target::PanelScale
             | Target::RainFix
+            | Target::PerfAlerts
             | Target::DlssPreset
             | Target::WaitPipelines
             | Target::DlssNr(_) => false,
@@ -391,6 +397,12 @@ pub struct Setting {
 }
 
 impl Setting {
+    /// The launcher calls the profile-dependent upscaler default Auto.
+    pub fn is_default_value(&self, value: &str) -> bool {
+        value.eq_ignore_ascii_case("default")
+            || (self.target == Target::UpscalerScale && value.eq_ignore_ascii_case("auto"))
+    }
+
     /// Omitted from F10 and its generated settings.ini template. The launcher can opt in.
     /// None is now: Reflex 2 Frame Warp is listed in F10 with its reach.
     pub const fn ini_only(&self) -> bool {
@@ -450,6 +462,9 @@ const PANEL_SCALES: &[Choice] = &[
     c("150%", 1.50),
     c("200%", 2.0),
 ];
+
+/// `perf_alerts`, in the order the launcher and F10 offer them.
+const PERF_ALERTS: &[Choice] = &[c("auto", 1.0), c("always", 2.0), c("off", 0.0)];
 
 const DENSITY_SCALE: &[Choice] = &[
     c("0%", 0.0),
@@ -643,7 +658,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "upscaler_mode",
         page: Page::Picture,
         label: "Upscaler mode",
-        about: "Native uses DLAA with DLSS. Series S supports up to 2560x1440 (experimental). At 1920x1080, Quality renders at 1280x720.",
+        about: "Series S defaults to Quality (1280x720 at 1920x1080), Series X to Performance. Native DLAA on Series S is experimental up to 2560x1440.",
         target: Target::UpscalerScale,
         choices: &[
             c("native", 1.0),
@@ -1210,6 +1225,16 @@ pub const SETTINGS: &[Setting] = &[
         when: When::Now,
         env: Some("LARP_PANEL_SCALE"),
     },
+    Setting {
+        key: "perf_alerts",
+        page: Page::Picture,
+        label: "Perf Alerts",
+        about: "Auto warns only when VRAM, memory or shader compiling hurts FPS (Shift+F1 hides it). Always shows what limits FPS at the top. Off: none.",
+        target: Target::PerfAlerts,
+        choices: PERF_ALERTS,
+        when: When::Now,
+        env: None,
+    },
     untested("desired_fps", "Desired frame rate", "A frame rate the title keeps beside the cap; no reader of it was found.", 0x49c, Kind::U32, &[c("30", 30.0), c("40", 40.0), c("60", 60.0)], When::Now),
     untested("directional_shadow_quality", "Sun shadow quality", "Quality of the sun's shadows.", 0x4a0, Kind::I32, QUALITY, When::Reset),
     untested("global_illumination_quality", "Global illumination quality", "Quality of the global illumination.", 0x4a8, Kind::I32, QUALITY, When::Reset),
@@ -1358,12 +1383,19 @@ mod tests {
     fn native_mode_and_series_s_help_fit_the_menu() {
         let mode = SETTINGS.iter().find(|s| s.key == "upscaler_mode").unwrap();
         assert!(lines(mode.about, 74) <= 2);
+        assert_eq!(mode.target.layer_default(), None);
+        assert!(mode.about.contains("Series S defaults to Quality"));
+        assert!(mode.about.contains("Series X to Performance"));
+        assert!(mode.is_default_value("Auto") && mode.is_default_value("default"));
+        assert!(!mode.is_default_value("performance"));
+        assert!(!SETTINGS.iter().find(|s| s.key == "perf_alerts").unwrap().is_default_value("auto"));
         for size in ["1920x1080", "2560x1440"] {
             assert!(mode.about.contains(size));
             assert!(output_choice(size).is_some());
         }
         assert!(mode.choices.iter().any(|c| c.text == "native" && c.value == 1.0));
         assert!(mode.choices.iter().any(|c| c.text == "quality" && c.value == 2.0 / 3.0));
+        assert!(mode.choices.iter().any(|c| c.text == "performance" && c.value == 0.5));
     }
 
     #[test]
@@ -1403,6 +1435,28 @@ mod tests {
             assert_eq!(choice.text, format!("{percent}%"));
             assert_eq!(choice.value, f64::from(percent) / 100.0);
         }
+    }
+
+    #[test]
+    fn perf_alerts_is_a_live_settings_only_option_defaulting_to_auto() {
+        let def = SETTINGS.iter().find(|s| s.key == "perf_alerts").unwrap();
+        assert_eq!(def.page, Page::Picture);
+        assert_eq!(def.target, Target::PerfAlerts);
+        assert_eq!(def.target.layer_default(), Some("auto"));
+        assert_eq!(def.when, When::Now);
+        assert_eq!(def.env, None, "settings.ini only: no launch variable, no cache key");
+        assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only());
+        assert!(def.label.len() < 32 && lines(def.about, 74) <= 2, "{}", def.about);
+        let texts: Vec<&str> = def.choices.iter().map(|c| c.text).collect();
+        assert_eq!(texts, ["auto", "always", "off"]);
+        let values: Vec<f64> = def.choices.iter().map(|c| c.value).collect();
+        assert_eq!(values, [1.0, 2.0, 0.0]);
+        // The copy the in-game alerts point at.
+        assert_eq!(def.label, "Perf Alerts");
+        assert!(def.about.contains("Shift+F1") && !def.about.contains('\u{2014}'));
+        // Next to the performance overlay's own option.
+        let at = |key| SETTINGS.iter().position(|s| s.key == key).unwrap();
+        assert_eq!(at("perf_alerts"), at("panel_scale") + 1);
     }
 
     #[test]

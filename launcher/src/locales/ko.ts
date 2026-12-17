@@ -1,6 +1,15 @@
 // Full Korean (ko) launcher translations for Moonshine.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Approx. VRAM fit": "예상 VRAM 사용량",
+  "{0} / {1} GB usable": "{0} / {1} GB 사용 가능",
+  "Heavy VRAM": "VRAM 사용량 높음",
+  "Trim to fit": "사용량 줄이기",
+  "Undo": "실행 취소",
+  "Graphics settings trimmed.": "그래픽 설정을 낮췄습니다.",
+  "Estimated VRAM use meets or exceeds the usable budget of {0} GB.": "예상 VRAM 사용량이 사용 가능한 {0} GB 이상입니다.",
+  "At most {0} GB of VRAM headroom.": "남은 VRAM은 최대 {0} GB입니다.",
+  "DLSS preset {0} is demanding on this GPU. Try preset K.": "이 GPU에서 DLSS 프리셋 {0}의 부하가 높습니다. 프리셋 K를 사용해 보세요.",
   "Apply FSR preset": "FSR 프리셋 적용",
   "Check setup again after changing the runner or paths.": "호환성 계층이나 경로를 변경한 후 설정을 다시 확인하세요.",
   "Check the runner in System before playing.": "플레이하기 전에 시스템에서 호환성 계층을 확인하세요.",
@@ -518,6 +527,7 @@ export default {
   "D-Right": "십자키 오른쪽",
   "D-Up": "십자키 위",
   "DLAA is unavailable with these settings. Using Quality.": "현재 설정에서는 DLAA를 사용할 수 없어 품질 모드를 사용합니다.",
+  "Auto selects Quality on Series S and Performance on Series X.": "자동 설정은 Series S에서 품질을, Series X에서 성능을 선택합니다.",
   "Series S DLAA requires DLSS and a resolution up to 2560×1440.": "Series S에서 DLAA를 사용하려면 DLSS를 켜고 해상도를 2560×1440 이하로 설정하세요.",
   "DLSS 5 Neural Rendering": "DLSS 5 신경망 렌더링",
   "DLSS 5 preset": "DLSS 5 프리셋",
@@ -621,6 +631,9 @@ export default {
   "Draws at a lower resolution and upscales the picture.": "낮은 내부 해상도로 렌더링한 뒤 고해상도로 업스케일합니다.",
   "Drive-By Aim": "차량 사격 조준",
   "Performance overlay size": "성능 오버레이 크기",
+  "Perf Alerts": "성능 알림",
+  "Always": "항상",
+  "Auto warns only when VRAM, memory or shader compiling hurts FPS (Shift+F1 hides it). Always shows what limits FPS at the top. Off: none.": "‘자동’은 VRAM, 시스템 메모리 또는 셰이더 컴파일로 인해 FPS가 떨어질 때만 알림을 표시합니다. Shift+F1을 누르면 알림이 숨겨집니다. ‘항상’은 FPS를 제한하는 요인을 화면 상단에 표시합니다. ‘끄기’는 알림을 표시하지 않습니다.",
   "PlayStation input": "PlayStation 입력",
   "Native input": "네이티브",
   "Auto keeps your input overrides. Try SDL if your controller does not respond.": "자동 모드에서는 사용자 지정 입력 설정이 유지됩니다. 컨트롤러가 반응하지 않으면 SDL을 사용해 보세요.",

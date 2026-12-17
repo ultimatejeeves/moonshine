@@ -1,6 +1,15 @@
 // Full Japanese (ja) launcher translations for Moonshine.
 // English source text is the fallback and the lookup key. Keep numbered placeholders ({0}, {1}, ...) intact.
 export default {
+  "Approx. VRAM fit": "VRAM 使用量の目安",
+  "{0} / {1} GB usable": "{0} / {1} GB（使用可能）",
+  "Heavy VRAM": "VRAM 負荷大",
+  "Trim to fit": "使用量を抑える",
+  "Undo": "元に戻す",
+  "Graphics settings trimmed.": "グラフィック設定を軽くしました。",
+  "Estimated VRAM use meets or exceeds the usable budget of {0} GB.": "推定 VRAM 使用量が使用可能な {0} GB 以上です。",
+  "At most {0} GB of VRAM headroom.": "VRAM の空きは最大 {0} GB です。",
+  "DLSS preset {0} is demanding on this GPU. Try preset K.": "この GPU では DLSS プリセット {0} の負荷が高いため、プリセット K をお試しください。",
   "Apply FSR preset": "FSR プリセットを適用",
   "Check setup again after changing the runner or paths.": "互換レイヤーやパスを変更したら、セットアップをもう一度確認してください。",
   "Check the runner in System before playing.": "プレイする前に「システム」で互換レイヤーを確認してください。",
@@ -458,6 +467,7 @@ export default {
   "D-Right": "十字キー右",
   "D-Up": "十字キー上",
   "DLAA is unavailable with these settings. Using Quality.": "この設定では DLAA を使用できません。「品質」を使います。",
+  "Auto selects Quality on Series S and Performance on Series X.": "自動では、Series S は「品質」、Series X は「パフォーマンス」が選択されます。",
   "Series S DLAA requires DLSS and a resolution up to 2560×1440.": "Series S で DLAA を使うには、DLSS と 2560×1440 以下の解像度が必要です。",
   "DLSS Frame Gen + Reflex": "DLSS フレーム生成 + Reflex",
   "DLSS INT8 Acceleration (RTX 20/30)": "DLSS INT8 アクセラレーション (RTX 20/30)",
@@ -512,6 +522,9 @@ export default {
   "Draw distance scale": "描画距離の倍率",
   "Drive-By Aim": "車上エイム",
   "Performance overlay size": "パフォーマンスオーバーレイのサイズ",
+  "Perf Alerts": "パフォーマンス警告",
+  "Always": "常時表示",
+  "Auto warns only when VRAM, memory or shader compiling hurts FPS (Shift+F1 hides it). Always shows what limits FPS at the top. Off: none.": "「自動」では、VRAM、メインメモリ、シェーダーのコンパイルが原因で FPS が低下したときだけ警告します。Shift+F1 で警告を非表示にできます。「常時表示」では FPS を制限している要因を画面上部に表示します。「オフ」では警告を表示しません。",
   "PlayStation input": "PlayStation の入力",
   "Native input": "ネイティブ入力",
   "Auto keeps your input overrides. Try SDL if your controller does not respond.": "「自動」では入力の上書き設定を維持します。コントローラーが反応しない場合は SDL を試してください。",

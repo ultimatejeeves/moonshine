@@ -1,6 +1,15 @@
 // Traduction française du lanceur Moonshine.
 // La clé est le texte anglais source ; utilisez les mêmes arguments numérotés ({0}, {1}…) dans la traduction.
 export default {
+  "Approx. VRAM fit": "Utilisation estimée de la VRAM",
+  "{0} / {1} GB usable": "{0} / {1} Go utilisables",
+  "Heavy VRAM": "VRAM élevée",
+  "Trim to fit": "Réduire la consommation",
+  "Undo": "Annuler",
+  "Graphics settings trimmed.": "Réglages graphiques allégés.",
+  "Estimated VRAM use meets or exceeds the usable budget of {0} GB.": "L’utilisation estimée de la VRAM atteint ou dépasse les {0} Go disponibles.",
+  "At most {0} GB of VRAM headroom.": "Il reste au plus {0} Go de VRAM.",
+  "DLSS preset {0} is demanding on this GPU. Try preset K.": "Le préréglage DLSS {0} sollicite fortement ce GPU. Essayez le préréglage K.",
   "Apply FSR preset": "Appliquer le préréglage FSR",
   "Check setup again after changing the runner or paths.": "Vérifiez de nouveau la configuration après avoir changé la couche de compatibilité ou les chemins.",
   "Check the runner in System before playing.": "Vérifiez la couche de compatibilité dans Système avant de jouer.",
@@ -545,6 +554,9 @@ export default {
   "Optional. Mods here load first.": "Facultatif. Les mods de ce dossier se chargent en premier.",
   "Other downloads": "Autres téléchargements",
   "Performance overlay size": "Taille de l’affichage des performances",
+  "Perf Alerts": "Alertes de performances",
+  "Always": "Toujours",
+  "Auto warns only when VRAM, memory or shader compiling hurts FPS (Shift+F1 hides it). Always shows what limits FPS at the top. Off: none.": "« Automatique » vous avertit uniquement si la mémoire vidéo, la mémoire vive ou la compilation des shaders fait baisser les FPS. Appuyez sur Shift+F1 pour masquer l’alerte. « Toujours » indique en haut de l’écran ce qui limite les FPS. « Désactivé » coupe les alertes.",
   "Plugins": "Plugins",
   "Processed": "Traités",
   "Recommended for your GPU": "Recommandé pour votre GPU",
@@ -554,6 +566,7 @@ export default {
   "Save import": "Importation de sauvegardes",
   "Scripts": "Scripts",
   "Scripts require vise-luau.asi.": "Les scripts nécessitent vise-luau.asi.",
+  "Auto selects Quality on Series S and Performance on Series X.": "Le mode automatique sélectionne Qualité sur Series S et Performances sur Series X.",
   "Series S DLAA requires DLSS and a resolution up to 2560×1440.": "Sur Series S, le DLAA nécessite le DLSS et une résolution de 2560×1440 maximum.",
   "DLSS 5 Neural Rendering": "Rendu neuronal DLSS 5",
   "DLSS 5 preset": "Préréglage DLSS 5",

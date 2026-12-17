@@ -781,7 +781,7 @@ pub(crate) fn apply(
     ) && shaders.bridge_ready();
     let hdr_bridge = bridge_on.then(|| {
         let max_nits = crate::hdr::display_info().map_or(1000.0, |[_, max, _]| max);
-        let paper_white = cfg.hdr_bridge_white.unwrap_or_else(crate::hdr::paper_white);
+        let paper_white = cfg.hdr_bridge_white.unwrap_or_else(crate::hdr::scene_paper_white);
         bridge::Params {
             max_rgb: cfg.hdr_bridge_max_rgb,
             ..bridge::Params::new(

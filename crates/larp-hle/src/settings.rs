@@ -98,6 +98,10 @@ impl Opt {
                 "Game Default (TAAU)".to_owned()
             }
             Some(i) => self.def.choices[i].text.to_owned(),
+            None if self.def.target == Target::UpscalerScale => {
+                let scale = larp_gpu::dlss::default_scale(crate::console::current());
+                format!("default ({})", self.number(f64::from(scale)))
+            }
             None if let Some(ours) = self.def.target.layer_default() => format!("default ({ours})"),
             None => match self.title {
                 Some(v) => format!("title ({})", self.number(v)),
@@ -173,7 +177,7 @@ fn state() -> std::sync::MutexGuard<'static, Option<State>> {
 /// The choice of `s` whose text is `value` (any case) or whose number it
 /// is; `Some(None)` for `default`, `None` if it is neither.
 fn parse(s: &Setting, value: &str) -> Option<Pick> {
-    if value.eq_ignore_ascii_case("default") {
+    if s.is_default_value(value) {
         return Some(None);
     }
     if let Some(i) = s
@@ -302,7 +306,13 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             }
             _ => None,
         },
-        Target::FirstPersonFov | Target::NeuralRendering | Target::NeuralRenderingScale | Target::RainFix => None,
+        // `perf_alerts` is settings.ini only, like `frame_warp`: no
+        // launch variable, nothing in the shader cache's key.
+        Target::FirstPersonFov
+        | Target::NeuralRendering
+        | Target::NeuralRenderingScale
+        | Target::RainFix
+        | Target::PerfAlerts => None,
         Target::DrawScale => parse_scale_env(&text, 0.20, 1.50),
         Target::CrowdDensity | Target::TrafficDensity => parse_scale_env(&text, 0.0, 1.50),
         Target::PanelScale => parse_panel_scale_env(&text),
@@ -315,6 +325,12 @@ fn env(s: &Setting) -> Option<(String, f64)> {
             None
         }
     }
+}
+
+/// The frame cap the title runs at, for the performance advisor's
+/// `FPS cap` limiter (`frame_rate`: ours, else the title's own; 0 none).
+fn note_frame_cap(fps: Option<f64>) {
+    larp_gpu::overlay::advisor::note_frame_cap(fps.map(|v| v.round() as u32));
 }
 
 /// Gives the layer the value of one of its own options that takes effect
@@ -335,7 +351,7 @@ fn ours(target: Target, value: Option<f64>) {
             larp_gpu::dlssfg::ask(value.unwrap_or(0.0) as u32);
         }
         Target::Upscaler => larp_gpu::dlss::ask_upscaler(value.map(|v| v as u32)),
-        Target::UpscalerScale => larp_gpu::dlss::ask_scale(value.unwrap_or(0.5)),
+        Target::UpscalerScale => larp_gpu::dlss::ask_scale(value),
         Target::Sharpening => larp_gpu::sharpen::ask(value.unwrap_or(0.2)),
         Target::Sharpener => larp_gpu::sharpen::ask_mode(value.unwrap_or(0.0) as u32),
         Target::RayReconstruction => larp_gpu::rr::ask(value.map(|v| v != 0.0)),
@@ -368,6 +384,10 @@ fn ours(target: Target, value: Option<f64>) {
         Target::PanelScale => larp_gpu::overlay::ask_panel_scale((value.unwrap_or(1.0) * 100.0).round() as u32),
         Target::DlssPreset => larp_gpu::dlss::ask_preset(value.map(|v| v as u32)),
         Target::WaitPipelines => larp_gpu::pipeline::ask_wait_all_graphics(value == Some(1.0)),
+        Target::PerfAlerts => {
+            use larp_gpu::overlay::advisor;
+            advisor::set_mode(advisor::Mode::from_setting(value));
+        }
         Target::Field { .. } | Target::OutputSize { .. } | Target::DrawScale => {}
     }
 }
@@ -440,6 +460,7 @@ fn ours_status(def: &Setting) -> String {
         Target::CrowdDensity => crate::population::crowd_status(),
         Target::TrafficDensity => crate::population::traffic_status(),
         Target::DlssNr(_) => larp_gpu::dlssnr::status(),
+        Target::PerfAlerts => larp_gpu::overlay::advisor::status(),
         Target::FirstPerson
         | Target::FirstPersonFov
         | Target::ScreenEffect(_)
@@ -557,6 +578,7 @@ pub fn load(path: PathBuf) {
         ours(o.def.target, o.written());
         if o.def.key == "frame_rate" {
             larp_gpu::frame::configure_fps(o.written().map(|v| v.round() as u32));
+            note_frame_cap(o.written());
         }
     }
     install(path, file, opts);
@@ -867,6 +889,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::TrafficDensity
             | Target::PanelScale
             | Target::RainFix
+            | Target::PerfAlerts
             | Target::DlssPreset
             | Target::WaitPipelines
             | Target::DlssNr(_) => None,
@@ -913,6 +936,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::TrafficDensity
             | Target::PanelScale
             | Target::RainFix
+            | Target::PerfAlerts
             | Target::DlssPreset
             | Target::WaitPipelines
             | Target::DlssNr(_) => {}
@@ -1043,6 +1067,9 @@ pub unsafe fn applying(block: *mut u8) {
                 }
             }
         }
+    }
+    if let Some(o) = s.opts.iter().find(|o| o.def.key == "frame_rate") {
+        note_frame_cap(o.written().or(o.title));
     }
     if let Some(scale) = draw_scale {
         // SAFETY: `block` is writable (`BLOCK_SIZE` bytes) per caller contract.
@@ -1337,6 +1364,7 @@ pub unsafe fn asking(manager: usize) {
     // Clearing the cap also clears the clock override when the title has
     // supplied no value to write back to its settings block.
     if let Some((configured, title)) = live_frame_rate {
+        note_frame_cap(configured.or(title));
         if let Some(fps) = configured {
             larp_gpu::frame::apply_live_fps(Some(fps.round() as u32));
         } else {
@@ -1587,6 +1615,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn upscaler_mode_keeps_auto_distinct_from_every_explicit_choice() {
+        let read = |text: &str| {
+            let mut opts = options(Path::new("settings.ini"), &file::File::parse(text));
+            let opt = opts.iter_mut().find(|o| o.def.target == Target::UpscalerScale).unwrap();
+            opt.env = None;
+            opt.written()
+        };
+        assert_eq!(read(""), None);
+        assert_eq!(read(&file::default_text()), None);
+        for reset in ["default", "Auto"] {
+            assert_eq!(read(&format!("upscaler_mode = performance\nupscaler_mode = {reset}\n")), None);
+        }
+        let def = SETTINGS.iter().find(|d| d.target == Target::UpscalerScale).unwrap();
+        for choice in def.choices {
+            for value in [choice.text.to_string(), choice.value.to_string()] {
+                assert_eq!(read(&format!("upscaler_mode = {value}\n")), Some(choice.value));
+            }
+        }
+        let mut opts = options(Path::new("settings.ini"), &file::File::parse("upscaler = off\nupscaler_mode = quality"));
+        let up = opts.iter_mut().find(|o| o.def.target == Target::Upscaler).unwrap();
+        up.env = None;
+        assert_eq!(up.written(), Some(f64::from(larp_gpu::dlss::OWN)));
+        let mode = opts.iter_mut().find(|o| o.def.target == Target::UpscalerScale).unwrap();
+        mode.env = Some(("0.5".into(), 0.5));
+        assert_eq!(mode.written(), Some(0.5));
+    }
+
+    #[test]
     fn hdr_refresh_waits_for_transient_hdr_off() {
         assert_eq!(hdr_startup(false, false), HdrStartup::Unavailable);
         assert_eq!(hdr_startup(true, false), HdrStartup::Wait);
@@ -1722,6 +1778,75 @@ mod tests {
         for text in ["50", "74.99%", "200.01", "0.5", "3", "1.2%", "big", "", "NaN", "inf"] {
             assert_eq!(parse_panel_scale_env(text), None, "{text}");
         }
+    }
+
+    #[test]
+    fn the_advisor_knows_the_highest_frame_rate_cap_f10_offers() {
+        let def = SETTINGS.iter().find(|d| d.key == "frame_rate").unwrap();
+        let highest = def.choices.iter().map(|c| c.value).fold(f64::MIN, f64::max);
+        assert_eq!(highest, f64::from(larp_gpu::overlay::advisor::HIGHEST_CAP));
+    }
+
+    #[test]
+    fn perf_alerts_round_trips_the_file_and_switches_live_in_f10() {
+        use larp_gpu::overlay::advisor::{self, Mode};
+        use std::fs;
+
+        let def = SETTINGS.iter().find(|d| d.target == Target::PerfAlerts).unwrap();
+        assert_eq!(env(def), None);
+        assert_eq!(parse(def, "Always"), Some(Some(1)));
+        assert_eq!(parse(def, "0"), Some(Some(2)));
+        assert_eq!(parse(def, "default"), Some(None));
+        assert_eq!(parse(def, "sometimes"), None);
+        assert!(file::default_text().contains("perf_alerts = default\n"));
+
+        // The advisor's mode is global: check it in a child of its own.
+        const CHILD: &str = "LARP_TEST_PERF_ALERTS";
+        if std::env::var(CHILD).is_err() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", std::thread::current().name().unwrap(), "--nocapture"])
+                .env(CHILD, "1")
+                .output()
+                .unwrap();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains("1 passed;"),
+                "{stdout}{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return;
+        }
+
+        let path = std::env::temp_dir().join(format!("larp-perf-alerts-{}.ini", std::process::id()));
+        let text = "[picture]\nperf_alerts = always\n; keep\n";
+        fs::write(&path, text).unwrap();
+        load(path.clone());
+        assert_eq!(advisor::mode(), Mode::Always);
+        let press = |action| {
+            assert!(input(action, true));
+            input(0, false);
+        };
+        press(TOGGLE);
+        press(NEXT_PAGE);
+        press(UP); // Wrap to the performance alerts row at the bottom of HDR & FX.
+        // F10 offers default, auto, always, off; each applies at once.
+        for (label, mode) in [("off", Mode::Off), ("default", Mode::Auto), ("auto", Mode::Auto), ("always", Mode::Always)] {
+            press(CONFIRM);
+            press(RIGHT);
+            press(CONFIRM);
+            assert_eq!(advisor::mode(), mode, "{label}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), text.replace("always", label));
+            assert!(!QUEUED.load(Ordering::Acquire));
+        }
+        press(TOGGLE);
+        // A file left at its default is auto.
+        fs::write(&path, "[picture]\nperf_alerts = off\n").unwrap();
+        load(path.clone());
+        assert_eq!(advisor::mode(), Mode::Off);
+        fs::write(&path, "[picture]\n").unwrap();
+        load(path.clone());
+        assert_eq!(advisor::mode(), Mode::Auto);
+        fs::remove_file(path).unwrap();
     }
 
     #[test]

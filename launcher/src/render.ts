@@ -2,6 +2,7 @@ import { backendText } from './backend-text'
 import {
   allowsNative,
   automaticSwitchOptions,
+  defaultUpscalerMode,
   fovSlider,
   hdrSliderFields,
   percentageKeys,
@@ -446,8 +447,9 @@ function renderUpscalerModeSelectHtml(id: string, disabled = false): string {
   const { console: profile, resolution } = state.config.launch
   const backend = settingValue('upscaler')
   const opts = ['default', ...choices].map(mode => {
-    const label = mode === 'default' ? t('Auto') : formatChoiceLabel(mode)
     const size = renderDimensions(profile, resolution, mode, backend, isNvidiaGpu())
+    const label = mode === 'default' && size
+      ? t('Auto ({0})', formatChoiceLabel(defaultUpscalerMode(profile))) : formatChoiceLabel(mode)
     return [mode, size ? `${label} · \u2066${size}\u2069` : label]
   })
   return `
