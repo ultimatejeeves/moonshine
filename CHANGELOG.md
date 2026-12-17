@@ -1,6 +1,6 @@
 # Changelog
 
-## Moonshine 0.7.7 (unreleased)
+## Moonshine 0.7.7 beta 1
 
 - Based on VODKA v0.7.7, which holds all of v0.7.6, with everything from Moonshine 0.7.5 beta 2 kept.
 - `F11` still turns DLSS 5 on and off. VODKA's performance alerts are dismissed with `Shift+F1` here; rebind it as `perf_alerts` in `hotkeys.ini`.

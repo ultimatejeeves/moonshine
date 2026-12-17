@@ -19,7 +19,9 @@ Thank you for trying it. So far Moonshine has been run on one PC (Ryzen 7 9800X3
 5. Play for twenty minutes or more: drive fast, walk somewhere busy, see a night. Open `F10`, try another preset, press `F1` for the keys.
 6. Save, quit, start again and check that the save is there.
 7. HDR screens only: turn on HDR10, then try the four HDR sliders on the **Display** tab of `F10`. Do they change the picture straight away, and does it look right with DLSS 5 on and off?
-8. Ryzen 9000 only: turn **Zen 5 engine** off and on in the launcher, and play the same place with each.
+8. Controller: try the stick sensitivity and curve options at the top of the **Controls** tab of `F10`.
+9. In the launcher, make a second **Settings profile**, switch between the two and check that each keeps its own settings.
+10. Ryzen 9000 only: turn **Zen 5 engine** off and on in the launcher, and play the same place with each.
 
 ## What to send back
 
@@ -34,6 +36,7 @@ Send it to the person who gave you the build. Please do not take Moonshine probl
 - The suggested looks for cards other than the RTX 5090 are estimates. DLSS 5 needs an RTX 50 card.
 - Frame generation at 3x and 4x can smear fast ground near the camera and headlight light on the road when the real frame rate is low. Try 2x, or a faster upscaler mode.
 - The game itself aims for 60 frames a second at most. Frame generation adds pictures on top of that.
+- Coming from an older Moonshine, every shader is translated again once. Let the launcher prepare them before you play.
 - The first start after a change of engine or graphics driver is slower while shaders are made again.
 - While the **Compiling pipelines** bar is at the top of the screen, things can be missing or black (water, for one). Give it a moment; report what is still wrong once the bar is gone.
 - Setting up the Ultimate look downloads more than 1 GB. Keep 20 GB or more free on the drive with the shader cache, and some on C: for the page file Windows grows while the game runs.
