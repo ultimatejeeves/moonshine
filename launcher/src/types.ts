@@ -121,6 +121,8 @@ export interface Config {
   rememberWindowState: boolean
   paths: Paths
   launch: LaunchOptions
+  activeProfile: string
+  profiles: Record<string, { launch: LaunchOptions; settings: Values }>
   theme: Theme
   language: Language
 }
@@ -176,6 +178,8 @@ export interface Hardware {
   vramBytes: number | null
   /** The main display's size in real pixels. */
   display?: [number, number] | null
+  driverVersion?: string
+  additionalAdapters?: { gpu: string, vramBytes: number, driverVersion?: string }[]
   logicalCores: number
   /** The processor runs the core built for AMD Zen 5. */
   zen5?: boolean

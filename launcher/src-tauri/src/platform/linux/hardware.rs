@@ -116,6 +116,8 @@ fn linux_facts_skip_connectors_and_exclude_unrelated_device_fields() {
         os: "linux".into(),
         driver: None,
         display: None,
+        driver_version: None,
+        additional_adapters: vec![],
     };
     describe(&mut hw, root, "");
     assert!(hw.gpu.is_none());
@@ -146,6 +148,8 @@ fn probe() -> (Hardware, usize) {
         arch: "unknown".into(),
         driver: None,
         display: None,
+        driver_version: None,
+        additional_adapters: vec![],
         gpu: None,
         vendor_id: None,
         vram_bytes: None,
@@ -216,6 +220,8 @@ fn vram_is_correlated_by_pci_address() {
         os: String::new(),
         driver: None,
         display: None,
+        driver_version: None,
+        additional_adapters: vec![],
     };
     assert_eq!(
         describe(
