@@ -15,6 +15,7 @@ mod mods;
 mod pieces;
 mod rage_opt;
 mod rain;
+mod record_pool;
 mod run;
 mod shader;
 mod subrender;
