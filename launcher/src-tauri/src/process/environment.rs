@@ -117,6 +117,42 @@ pub(crate) fn is_managed_larp_env(upper_name: &str) -> bool {
 
 pub(super) const NATIVE_MODS_OVERRIDE: &str = "LARP_NO_MODS";
 
+/// Moonshine: the main display's size in pixels at Play. Only its shape is
+/// used, which display scaling does not change. Tests never read the real
+/// display, so the golden launch environments stay the same on any PC.
+#[cfg(all(windows, not(test)))]
+fn main_display() -> Option<(u32, u32)> {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+    // SAFETY: GetSystemMetrics only reads system values.
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)) };
+    (w > 0 && h > 0).then(|| (w as u32, h as u32))
+}
+#[cfg(any(not(windows), test))]
+fn main_display() -> Option<(u32, u32)> {
+    None
+}
+
+/// Moonshine: whether this start should follow the main display's shape
+/// instead of the chosen Resolution: the display is not 16:9 and the
+/// Resolution is not already a size of the display's own shape (someone who
+/// picked 3440x1440 on a 21:9 monitor or 2560x1600 on a 16:10 one keeps it).
+pub(super) fn follows_display(resolution: &str, display: Option<(u32, u32)>) -> bool {
+    let shape = |w: u32, h: u32| f64::from(w) / f64::from(h);
+    let Some((w, h)) = display.filter(|&(w, h)| w > 0 && h > 0) else {
+        return false;
+    };
+    let display_shape = shape(w, h);
+    if (display_shape - 16.0 / 9.0).abs() <= 0.01 {
+        return false;
+    }
+    let chosen = resolution
+        .trim()
+        .split_once(['x', 'X'])
+        .and_then(|(a, b)| Some((a.trim().parse::<u32>().ok()?, b.trim().parse::<u32>().ok()?)))
+        .filter(|&(a, b)| a > 0 && b > 0);
+    !chosen.is_some_and(|(a, b)| (shape(a, b) - display_shape).abs() <= 0.01)
+}
+
 #[cfg(all(windows, test))]
 pub(super) fn prepare_command(config: &Config, root: &Path, kind: Kind) -> Result<Command> {
     prepare_command_for_adapter(config, root, kind, std::env::var_os("LARP_WARP").as_deref())
@@ -343,7 +379,14 @@ pub(super) fn build(
             _ => {}
         }
     }
-    if launch.resolution != DEFAULT {
+    // Moonshine: a main display that is not 16:9 (a phone's 3120x1440
+    // while streaming, an ultrawide monitor) turns the widescreen patches on
+    // for this start, and the game then takes that display's own size
+    // (uw-options.ini `auto_res`) instead of the chosen 16:9 Resolution.
+    let follow_display = !launch.ultrawide
+        && kind == Kind::Play
+        && follows_display(&launch.resolution, main_display());
+    if launch.resolution != DEFAULT && !follow_display {
         let resolution = SETTINGS.iter().find(|def| def.key == "resolution").unwrap();
         child.env(resolution.env.unwrap(), &launch.resolution);
     }
@@ -356,7 +399,10 @@ pub(super) fn build(
     }
     child
         .env("LARP_RT", "hardware")
-        .env("LARP_ULTRAWIDE", if launch.ultrawide { "1" } else { "0" });
+        .env(
+            "LARP_ULTRAWIDE",
+            if launch.ultrawide || follow_display { "1" } else { "0" },
+        );
     // Optional mods never block shader preparation or Play. A missing
     // custom folder is reported in Mods and can be cleared there.
     if kind == Kind::Play || !crate::platform::WRAPPED {
@@ -533,5 +579,31 @@ mod sdl_switch_tests {
                 );
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod display_shape_tests {
+    use super::follows_display;
+
+    #[test]
+    fn a_wide_main_display_overrides_a_16_9_resolution() {
+        // The phone's display while streaming (19.5:9).
+        assert!(follows_display("3840x2160", Some((3120, 1440))));
+        assert!(follows_display("default", Some((3120, 1440))));
+        assert!(follows_display("2560x1440", Some((3440, 1440))));
+        // Scaled sizes keep the shape.
+        assert!(follows_display("3840x2160", Some((2080, 960))));
+    }
+
+    #[test]
+    fn a_16_9_display_or_a_matching_choice_keeps_the_resolution() {
+        assert!(!follows_display("3840x2160", Some((3840, 2160))));
+        assert!(!follows_display("1920x1080", Some((2560, 1440))));
+        assert!(!follows_display("default", Some((1366, 768))));
+        assert!(!follows_display("3440x1440", Some((3440, 1440))));
+        assert!(!follows_display("2560x1600", Some((1920, 1200))));
+        assert!(!follows_display("3840x2160", None));
+        assert!(!follows_display("3840x2160", Some((0, 0))));
     }
 }
