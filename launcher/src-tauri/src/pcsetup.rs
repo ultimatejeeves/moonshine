@@ -17,6 +17,8 @@ use serde::Serialize;
 
 use crate::config::Config;
 
+pub(crate) mod dxr;
+pub(crate) mod pagefile;
 pub(crate) mod shaders;
 mod sources;
 pub(crate) use crate::platform::checks::*;
@@ -33,7 +35,7 @@ pub(crate) const SHADOW_OD: &str = "nvidia-od/191ecaed66eea3b1.compute.dxil";
 // the sorted release manifest (name, NUL, binary SHA-256), including the
 // guarded variant. Regenerate with bundled_shader_fingerprint when shipping
 // changed replacements. Launcher-only builds never read Cargo's DXC outputs.
-const SHADER_PACK_SHA256: &str = "96534525df81bef35720774f8df92f2db96f1974ff1294bfa7c486d82b0cd77c";
+const SHADER_PACK_SHA256: &str = "662d6f8b16e9b35cfce2f921a287e145fc90a21ce7102399b88f5e19dd43dcf4";
 
 fn shader_fingerprint(dir: &Path, names: &[&str]) -> Result<String> {
     shader_fingerprint_with(dir, names, |_| None)
@@ -126,6 +128,43 @@ fn unlinked_metadata(path: &Path) -> Option<fs::Metadata> {
     (!meta.is_symlink()).then_some(meta)
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct CoreMismatch {
+    pub launcher_build: &'static str,
+    pub selected_build: String,
+    pub selected: PathBuf,
+    pub bundled: Option<PathBuf>,
+}
+
+pub(crate) fn core_mismatch(selected: &Path) -> Option<CoreMismatch> {
+    if !cfg!(windows) || env!("VODKA_BUILD_ID") == "dev" {
+        return None;
+    }
+    let launcher = std::env::current_exe().ok()?;
+    compare_cores(selected, &launcher.with_file_name("vodka.exe"), env!("VODKA_BUILD_ID"))
+}
+
+fn compare_cores(selected: &Path, sibling: &Path, launcher_build: &'static str) -> Option<CoreMismatch> {
+    use crate::updater::installed_build_id;
+
+    // An unstamped custom runner isn't evidence of a different release.
+    let resolved = selected.canonicalize().ok()?;
+    let SelectedRuntime::Unpaired(Some(selected_build)) =
+        SelectedRuntime::of(installed_build_id(&resolved), launcher_build)
+    else {
+        return None;
+    };
+    // A mixed installation can even have the old core beside the launcher.
+    // Offer the picker in that case, never the same file as a replacement.
+    let bundled = sibling.canonicalize().ok().filter(|candidate| {
+        candidate != &resolved
+            && crate::config::validate_path("larpExe", sibling).is_ok()
+            && installed_build_id(candidate).as_deref() == Some(launcher_build)
+    }).map(|_| sibling.to_owned());
+    Some(CoreMismatch { launcher_build, selected_build, selected: selected.to_owned(), bundled })
+}
+
 /// Runtimes whose release is known, to name them when they are selected
 /// with a newer launcher. v0.6.0 rejects the four newer declaration types.
 const KNOWN_OLD_RUNTIMES: &[(&str, &str)] = &[("88d765f72692-20261211220843", "v0.6.0")];
@@ -156,7 +195,7 @@ impl SelectedRuntime {
             Self::Paired => format!("build {}", env!("VODKA_BUILD_ID")),
             Self::Unpaired(None) => "a runtime without a readable build ID".to_owned(),
             Self::Unpaired(Some(id)) => match KNOWN_OLD_RUNTIMES.iter().find(|(known, _)| known == id) {
-                Some((_, version)) => format!("VODKA {version} (build {id})"),
+                Some((_, version)) => format!("Moonshine {version} (build {id})"),
                 None => format!("build {id}"),
             },
         }
@@ -356,6 +395,16 @@ pub struct Check {
     pub admin: bool,
     /// The fix takes effect after a restart of Windows.
     pub reboot: bool,
+    /// Label of a button that opens a preview of an exact, reversible change
+    /// (never part of a bulk fix). `admin` and `reboot` describe it too.
+    pub review: Option<&'static str>,
+    /// VODKA's earlier change is still in place and can be undone here,
+    /// even when the row is OK.
+    pub restore: bool,
+    /// A change is configured and waits for a restart of Windows.
+    pub pending_restart: bool,
+    /// Key of the manual steps the System page shows for this row.
+    pub guide: Option<&'static str>,
 }
 
 impl Check {
@@ -373,6 +422,10 @@ impl Check {
             fix: None,
             admin: false,
             reboot: false,
+            review: None,
+            restore: false,
+            pending_restart: false,
+            guide: None,
         }
     }
     pub(crate) fn fix(mut self, label: &'static str, admin: bool, reboot: bool) -> Self {
@@ -381,6 +434,18 @@ impl Check {
             self.admin = admin;
             self.reboot = reboot;
         }
+        self
+    }
+    pub(crate) fn review(mut self, label: &'static str, admin: bool, reboot: bool) -> Self {
+        if self.status != Status::Ok {
+            self.review = Some(label);
+            self.admin = admin;
+            self.reboot = reboot;
+        }
+        self
+    }
+    pub(crate) fn guide(mut self, key: &'static str) -> Self {
+        self.guide = Some(key);
         self
     }
 }
@@ -413,6 +478,14 @@ pub(crate) struct Facts {
     /// Hardware (non-software) adapters.
     #[cfg(windows)]
     pub(crate) adapters: usize,
+    /// LUID of the card shown by PC Setup (low part, high part).
+    #[cfg(windows)]
+    pub(crate) luid: Option<(u32, i32)>,
+    /// The card shown can make the runtime's host device. False for the
+    /// fallback named when no adapter can, whose own DXR tier says nothing
+    /// about the game.
+    #[cfg(windows)]
+    pub(crate) host_usable: bool,
     /// Live scheduling state of the card shown by PC Setup.
     #[cfg(windows)]
     pub(crate) hags: Hags,
@@ -471,7 +544,7 @@ pub(crate) fn check_game_files(game_dir: &Path) -> Check {
             "gamefiles",
             title,
             Status::Info,
-            "Choose the game folder in Settings → Folders first.",
+            "Choose the game folder in Settings → Launcher → Folders first.",
         );
     }
     check_game_executable(&game_dir.join(GAME_EXE))
@@ -560,10 +633,9 @@ mod tests {
                 assert!(setup_fix(id, exe).is_err(), "{id}: {}", exe.display());
             }
         }
-        assert!(matches!(
-            setup_fix("pagefile", &title),
-            Ok(SetupFix::Pagefile)
-        ));
+        // Pagefile and DXR changes only go through their reviewed preview.
+        assert!(setup_fix("pagefile", &title).is_err());
+        assert!(setup_fix("dxr", &title).is_err());
         assert!(matches!(setup_fix("hags", &title), Ok(SetupFix::Hags)));
         assert!(matches!(
             setup_fix("shaders", &title),
@@ -581,75 +653,6 @@ mod tests {
         assert_eq!(setup_runner(exe).unwrap(), exe);
         assert!(matches!(setup_fix("nvprofile", exe), Ok(SetupFix::NvProfile(p)) if p == exe));
         assert!(matches!(setup_fix("gpupref", exe), Ok(SetupFix::GpuPref(p)) if p == exe));
-    }
-
-    #[test]
-    fn pagefile_values_are_read() {
-        assert_eq!(parse_pagefile(r"?:\pagefile.sys"), Pagefile::Managed);
-        assert_eq!(parse_pagefile(r"C:\pagefile.sys 0 0"), Pagefile::Managed);
-        assert_eq!(
-            parse_pagefile(r"C:\pagefile.sys 16 4096"),
-            Pagefile::Custom(4096)
-        );
-        assert_eq!(
-            parse_pagefile(r"C:\pagefile.sys 1024 2048\0D:\pagefile.sys 8192 32768"),
-            Pagefile::Custom(34816)
-        );
-        assert_eq!(parse_pagefile(""), Pagefile::None);
-        // Issue #236: configured non-C: managed pagefile drive is respected instead of assuming C:.
-        assert_eq!(
-            managed_pagefile_drives(r"g:\pagefile.sys 0 0", None, "C:"),
-            vec!["G:"]
-        );
-        assert_eq!(
-            managed_pagefile_drives(
-                r"C:\pagefile.sys 1024 2048\0G:\pagefile.sys 0 0",
-                None,
-                "C:"
-            ),
-            vec!["G:"]
-        );
-        assert_eq!(
-            managed_pagefile_drives(r"?:\pagefile.sys", Some(r"\??\G:\pagefile.sys"), "C:"),
-            vec!["G:"]
-        );
-        assert_eq!(
-            managed_pagefile_drives(r"?:\pagefile.sys", None, "C:"),
-            vec!["C:"]
-        );
-    }
-
-    #[test]
-    fn fixed_pagefiles_count_each_path_once_and_saturate() {
-        assert_eq!(
-            parse_pagefile(r"C:\pagefile.sys 2048 12288\0D:\pagefile.sys 2048 12288"),
-            Pagefile::Custom(24576)
-        );
-        assert_eq!(
-            parse_pagefile(r"C:\pagefile.sys 16 4096\0\??\c:\PAGEFILE.SYS 16 2048"),
-            Pagefile::Custom(4096)
-        );
-        assert_eq!(
-            parse_pagefile(r"D:\Page Files\one.sys 16 4096\0D:\Page Files\two.sys 16 2048"),
-            Pagefile::Custom(6144)
-        );
-        assert_eq!(
-            parse_pagefile(r"C:\pagefile.sys 16 18446744073709551615\0D:\pagefile.sys 16 4096"),
-            Pagefile::Custom(u64::MAX)
-        );
-        assert_eq!(
-            parse_pagefile(r"C:\pagefile.sys 16 4096\0D:\pagefile.sys 0 0"),
-            Pagefile::Managed
-        );
-    }
-
-    #[test]
-    fn reg_query_output_is_parsed() {
-        let data = r"C:\pagefile.sys 16 4096\0D:\pagefile.sys 0 0";
-        let text = format!(
-            "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\...\r\n    PagingFiles    REG_MULTI_SZ    {data}\r\n\r\n"
-        );
-        assert_eq!(parse_reg_value(&text, "PagingFiles").as_deref(), Some(data));
     }
 
     #[test]
@@ -754,28 +757,6 @@ mod tests {
         assert_eq!(nvidia_version((32u64 << 48) | (15 << 16) | 10000), None);
     }
 
-    #[test]
-    fn a_turned_off_pagefile_is_read_as_off() {
-        // With "No paging file" on every drive PagingFiles is an empty
-        // REG_MULTI_SZ, and `reg query` prints no data after the type.
-        let text =
-            "\r\nHKEY_LOCAL_MACHINE\\SYSTEM\\...\r\n    PagingFiles    REG_MULTI_SZ    \r\n\r\n";
-        let data = parse_reg_value(text, "PagingFiles");
-        assert_eq!(data.as_deref(), Some(""));
-        assert_eq!(parse_pagefile(&data.unwrap()), Pagefile::None);
-        // Another value that only starts with the name is not it.
-        assert_eq!(
-            parse_reg_value("    PagingFilesOld    REG_SZ    x\r\n", "PagingFiles"),
-            None
-        );
-        assert_eq!(
-            parse_reg_value(
-                "ERROR: The system was unable to find the specified registry key or value.\r\n",
-                "PagingFiles"
-            ),
-            None
-        );
-    }
 }
 
 #[cfg(test)]
@@ -915,7 +896,7 @@ mod shared_tests {
         let skipped = repair(&dir, &expected, old.clone());
         assert_eq!(skipped, SidecarRepair::OtherRuntime(old));
         let note = skipped.note().unwrap();
-        assert!(note.contains("VODKA v0.6.0") && note.contains(OLD_RUNTIME), "{note}");
+        assert!(note.contains("Moonshine v0.6.0") && note.contains(OLD_RUNTIME), "{note}");
         assert_eq!(listing(&dir), before);
 
         // Even a launcher paired with its runtime never writes into it.
@@ -1010,6 +991,36 @@ mod shared_tests {
     }
 
     #[test]
+    fn portable_core_offer_requires_a_different_selected_build_and_a_verified_sibling() {
+        const CURRENT: &str = "926b76cb0a93-20261215054955";
+        let temp = tempfile::tempdir().unwrap();
+        let selected = temp.path().join("custom.exe");
+        let sibling = temp.path().join("vodka.exe");
+        let stamp = |file: &Path, id: &str| {
+            fs::write(file, format!("MZ\0VODKA-BUILD-ID:{id};")).unwrap();
+        };
+        let check = || compare_cores(&selected, &sibling, CURRENT);
+        assert!(check().is_none());
+        fs::write(&selected, b"custom").unwrap();
+        assert!(check().is_none());
+        stamp(&selected, OLD_RUNTIME);
+        assert!(check().unwrap().bundled.is_none());
+        fs::write(&sibling, b"unreadable stamp").unwrap();
+        assert!(check().unwrap().bundled.is_none());
+        stamp(&sibling, OLD_RUNTIME);
+        assert!(check().unwrap().bundled.is_none());
+        assert!(compare_cores(&sibling, &temp.path().join("./vodka.exe"), CURRENT).unwrap().bundled.is_none());
+        stamp(&sibling, CURRENT);
+        let offer = check().unwrap();
+        assert_eq!(offer.selected, selected);
+        assert_eq!(offer.selected_build, OLD_RUNTIME);
+        assert_eq!(offer.launcher_build, CURRENT);
+        assert_eq!(offer.bundled.as_ref(), Some(&sibling));
+        stamp(&selected, CURRENT);
+        assert!(check().is_none());
+    }
+
+    #[test]
     fn selected_runtime_pairs_only_with_the_same_build() {
         let launcher = "926b76cb0a93-20261215054955";
         assert_eq!(SelectedRuntime::of(Some(launcher.to_owned()), launcher), SelectedRuntime::Paired);
@@ -1021,7 +1032,7 @@ mod shared_tests {
         assert_eq!(SelectedRuntime::of(None, launcher), SelectedRuntime::Unpaired(None));
         let old = SelectedRuntime::of(Some(OLD_RUNTIME.to_owned()), launcher);
         assert_eq!(old, SelectedRuntime::Unpaired(Some(OLD_RUNTIME.to_owned())));
-        assert_eq!(old.describe(), format!("VODKA v0.6.0 (build {OLD_RUNTIME})"));
+        assert_eq!(old.describe(), format!("Moonshine v0.6.0 (build {OLD_RUNTIME})"));
         let other = SelectedRuntime::of(Some("0123456789ab-20260101000000".to_owned()), launcher);
         assert_eq!(other.describe(), "build 0123456789ab-20260101000000");
     }

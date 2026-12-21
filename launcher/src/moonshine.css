@@ -170,22 +170,48 @@
   opacity: 0.75;
 }
 
-/* --- What Play starts, beside the button ----------------------------------- */
-.launch-summary {
-  min-width: 0;
-  margin: 0;
-  margin-inline-start: auto;
-  overflow: hidden;
-  font-size: 12.5px;
+/* --- The name in the top bar: Moonshine, distilled with VODKA --------------- */
+.brand .brand-by {
+  align-self: flex-end;
+  margin-bottom: 2px;
+  font-size: 11px;
   font-weight: 550;
-  text-align: end;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  letter-spacing: 0.02em;
   color: var(--fg-muted);
+  white-space: nowrap;
 }
 
-.launch-summary:not([hidden]) + .launch-group {
-  margin-inline-start: 0;
+.top.compact-links .brand .brand-by,
+.top.icon-links .brand .brand-by {
+  display: none;
+}
+
+/* --- The start screen's moon rises once ------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .boot-splash .moon-disc {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .boot-splash:not(.is-playing) .moon-disc {
+    opacity: 0;
+  }
+
+  .boot-splash.is-playing .moon-disc {
+    animation: moon-rise 483ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+}
+
+@keyframes moon-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14%) scale(0.92);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /* --- First run: the setup steps -------------------------------------------- */
@@ -251,15 +277,4 @@
 .settings-sections [role="tab"] > b {
   flex-shrink: 0;
   white-space: nowrap;
-}
-
-/* The icon-only rail has room for one letter of the name, not nine. The full name stays for screen readers. */
-@media (max-width: 820px) {
-  .wordmark-name {
-    font-size: 0;
-  }
-
-  .wordmark-name::first-letter {
-    font-size: 30px;
-  }
 }

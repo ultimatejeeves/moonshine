@@ -5,6 +5,7 @@
 //! budget and an orbit inferred from recent camera positions. Keep UI unwarped.
 //!
 //! Attribution:
+//! - Disabled texture retirement is adapted from @NebulaeTUT (PR #3741).
 //! - The online axis calibrator and trust gate are ported from
 //!   `chasmlol/reflex2-framewarp-reshade`.
 //! - The camera tuning controls, mirrored margins and field experiment adapt
@@ -195,6 +196,11 @@ impl WarpState {
 static STATE: AtomicU8 = AtomicU8::new(WarpState::Ready as u8);
 /// NGX allocation failed, or feature creation/evaluation failed on the main path.
 static NGX_FAILED: AtomicBool = AtomicBool::new(false);
+static WARP_INITIALIZED: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn reserve_active() -> bool {
+    active() && WARP_INITIALIZED.load(Ordering::Relaxed) && !NGX_FAILED.load(Ordering::Relaxed)
+}
 
 /// Records why the last frame was (not) warped. Ignored while Frame Warp is off.
 pub(crate) fn note(state: WarpState) {
@@ -311,11 +317,13 @@ pub fn set_mode(mode: Mode) {
         // Each frame states its own reason again; sticky failures stay.
         STATE.store(WarpState::Ready as u8, Ordering::Relaxed);
         if mode == Mode::Off {
+            WARP_INITIALIZED.store(false, Ordering::Relaxed);
             WARPED_FRAMES.store(0, Ordering::Relaxed);
             SKIPPED_FRAMES.store(0, Ordering::Relaxed);
             LAST_GPU_US.store(0, Ordering::Relaxed);
             LAST_AGE_MS_X10.store(0, Ordering::Relaxed);
             LAST_WARP_DEG_X100.store(0, Ordering::Relaxed);
+            TRIM_DISABLED.store(true, Ordering::Release);
         }
     }
 }
@@ -1772,7 +1780,7 @@ impl GpuTimer {
         // SAFETY: valid device & query heap desc.
         unsafe { host.device.CreateQueryHeap(&qdesc, &mut heap) }.ok()?;
         let heap = heap?;
-        let readback = host.read_back_buffer(crate::hostmem::Pool::FrameGen, 16)?;
+        let readback = host.read_back_buffer(crate::hostmem::Pool::ReadBack, 16)?;
         Some(Self { heap, readback, freq, pending: None })
     }
 
@@ -2007,6 +2015,7 @@ impl FrameWarpEngine {
     }
 
     fn before_resize(&mut self) {
+        WARP_INITIALIZED.store(false, Ordering::Relaxed);
         self.margin.before_resize();
         if let Some(ref mut ngx) = self.ngx {
             ngx.release_feature();
@@ -2017,6 +2026,27 @@ impl FrameWarpEngine {
 }
 
 static ENGINE: OnceLock<Mutex<FrameWarpEngine>> = OnceLock::new();
+static TRIM_DISABLED: AtomicBool = AtomicBool::new(false);
+
+/// WarpWork owns the output for each recorded list. Keep busy margin slots
+/// visible across rapid toggles and retry until their fence holds drain.
+pub(crate) fn trim_disabled() {
+    if !TRIM_DISABLED.load(Ordering::Acquire) || active() {
+        return;
+    }
+    let Some(engine) = ENGINE.get() else { return };
+    let output = {
+        let mut engine = engine.lock().unwrap_or_else(|e| e.into_inner());
+        if active() {
+            return;
+        }
+        let busy = engine.margin.trim_idle_targets();
+        TRIM_DISABLED.store(busy, Ordering::Release);
+        engine.out_size = [0, 0];
+        engine.output.take()
+    };
+    drop(output);
+}
 
 /// Releases resolution-dependent Frame Warp textures before swapchain resize.
 pub(crate) fn before_resize() {
@@ -2144,6 +2174,10 @@ pub(crate) fn record_warp(
     }
 
     let mut eng = ENGINE.get_or_init(|| Mutex::new(FrameWarpEngine::new())).lock().unwrap_or_else(|e| e.into_inner());
+    // Off may have trimmed the engine while this frame was predicting motion.
+    if !active() {
+        return None;
+    }
     if let Some(reason) = backend_blocker(latewarp_dll().is_some(), NGX_FAILED.load(Ordering::Relaxed)) {
         note(reason);
         return None;
@@ -2210,6 +2244,7 @@ pub(crate) fn record_warp(
         ),
     );
 
+    WARP_INITIALIZED.store(ok, Ordering::Relaxed);
     // SAFETY: restore the output to its resting copy state on either result.
     unsafe {
         if time_this && let Some(ref mut timer) = eng.timer {
@@ -2262,6 +2297,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn disabling_before_the_first_warp_does_not_initialize_the_engine() {
+        // As in the telemetry tests, leave the process-wide mode off.
+        TRIM_DISABLED.store(true, Ordering::Release);
+        trim_disabled();
+        TRIM_DISABLED.store(false, Ordering::Release);
+        assert!(ENGINE.get().is_none());
+    }
+
+    #[test]
     fn tickets_cancel_only_unsubmitted_work_and_harvest_once() {
         let ticket = Arc::new(());
         let sample = |publish, gate: Gate<u64>| Sample {
@@ -2288,6 +2332,20 @@ mod tests {
             }
         }
         assert_eq!(reads, 1);
+    }
+
+    #[test]
+    fn warp_allocations_are_tagged_at_creation_once() {
+        // A Windows checkout may carry CRLF line ends.
+        let whole = include_str!("framewarp.rs").replace("\r\n", "\n");
+        let source = whole.split("#[cfg(test)]\nmod tests").next().unwrap();
+        let field = include_str!("framewarp/field.rs");
+        for code in [source, field] {
+            assert_eq!(code.matches(".CreateCommittedResource(").count(), 1);
+            assert_eq!(code.matches("hostmem::committed(crate::hostmem::Pool::FrameGen").count(), 1);
+        }
+        assert!(source.contains("read_back_buffer(crate::hostmem::Pool::ReadBack, 16)"));
+        assert!(!include_str!("dlssfg.rs").contains("framewarp::tag_new("));
     }
 
     #[test]

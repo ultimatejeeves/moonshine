@@ -38,6 +38,9 @@ pub enum Target {
     /// The most Frame Warp turns a frame, in degrees
     /// (`larp_gpu::framewarp::set_reach`).
     FrameWarpReach,
+    /// Adaptive pacing of the title's blocking flips
+    /// (`larp_gpu::frame::set_frame_pacing`): 0 off, 1 on (default).
+    FramePacing,
     /// What answers the title's upscaler (`larp_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
@@ -45,7 +48,7 @@ pub enum Target {
     /// to 1.
     Sharpening,
     /// Which sharpening filter runs on DLSS output (`larp_gpu::sharpen`):
-    /// 0 AMD RCAS (default), 1 AMD CAS.
+    /// 0 AMD RCAS (default), 1 AMD CAS, 2 NVIDIA NIS.
     Sharpener,
     /// DLSS Ray Reconstruction: 0 off, 1 on.
     RayReconstruction,
@@ -55,6 +58,29 @@ pub enum Target {
     /// The size its model works at, each side as a part of the picture's
     /// (`larp_gpu::dlss::nr::ask_scale`): 1, 0.75, 0.5 or 0.25.
     NeuralRenderingScale,
+    /// Number of stacked DLSS 5 passes per frame (`larp_gpu::dlss::nr::ask_passes`):
+    /// 1 (default), 2 or 3.
+    NeuralRenderingPasses,
+    /// DLSS 5 style (`larp_gpu::dlss::nr::ask_style`): 0 standard, 1 natural
+    /// (default), 2 cinematic.
+    NeuralRenderingStyle,
+    /// DLSS 5 linear-light blend strength (`larp_gpu::dlss::nr::ask_strength`):
+    /// 0.2 to 1.0.
+    NeuralRenderingStrength,
+    /// DLSS 5 local structure / micro-contrast (`larp_gpu::dlss::nr::ask_detail`):
+    /// 0.0 to 1.0.
+    NeuralRenderingDetail,
+    /// DLSS 5 local tone strength (`larp_gpu::dlss::nr::ask_local_tone`):
+    /// 0.0 (default) to 1.0.
+    NeuralRenderingLocalTone,
+    /// DLSS 5 skin detail strength (`larp_gpu::dlss::nr::ask_skin_detail`):
+    /// -1.0 (auto) or 0.0 to 1.0.
+    NeuralRenderingSkinDetail,
+    /// DLSS 5 automatic character/foreground mask (`larp_gpu::dlss::nr::ask_auto_mask`):
+    /// 1 on (default), 0 off.
+    NeuralRenderingAutoMask,
+    /// DLSS 5 model preset (`larp_gpu::dlss::nr::ask_preset`): 0 auto, 1 A, 2 B.
+    NeuralRenderingPreset,
     /// The pictures frame generation makes to each of the title's frames
     /// (`larp_gpu::dlssfg`): 0 none, 1 to 3.
     FrameGeneration,
@@ -91,6 +117,8 @@ pub enum Target {
     TrafficDensity,
     /// One of DLSS 5 Neural Rendering's options ([`DlssNr`]).
     DlssNr(DlssNr),
+    /// Live reduction of the picture's yellow cast (`larp_gpu::color_filter`).
+    ColorFilter,
     /// F9 performance overlay size relative to the monitor's text scale.
     PanelScale,
     /// The DLSS upscaler's model (`larp_gpu::dlss::ask_preset`): the
@@ -132,10 +160,19 @@ impl Target {
             Target::RayReconstruction => Some("off"),
             Target::NeuralRendering => Some("off"),
             Target::NeuralRenderingScale => Some("100%"),
+            Target::NeuralRenderingPasses => Some("1x"),
+            Target::NeuralRenderingStyle => Some("natural"),
+            Target::NeuralRenderingStrength => Some("100%"),
+            Target::NeuralRenderingDetail => Some("100%"),
+            Target::NeuralRenderingLocalTone => Some("0%"),
+            Target::NeuralRenderingSkinDetail => Some("auto"),
+            Target::NeuralRenderingAutoMask => Some("on"),
+            Target::NeuralRenderingPreset => Some("auto"),
             Target::Sharpener => Some("rcas"),
             Target::Reflex => Some("on"),
             Target::FrameWarp => Some("off"),
             Target::FrameWarpReach => Some("1.9"),
+            Target::FramePacing => Some("on"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
@@ -147,6 +184,7 @@ impl Target {
             Target::HdrPaperWhite => Some("150"),
             Target::RainFix => Some("launcher"),
             Target::PerfAlerts => Some("auto"),
+            Target::ColorFilter => Some("0%"),
             Target::StickCurve(_) => Some("linear"),
             Target::DrawScale
             | Target::CrowdDensity
@@ -168,12 +206,21 @@ impl Target {
             | Target::Reflex
             | Target::FrameWarp
             | Target::FrameWarpReach
+            | Target::FramePacing
             | Target::Upscaler
             | Target::Sharpening
             | Target::Sharpener
             | Target::RayReconstruction
             | Target::NeuralRendering
             | Target::NeuralRenderingScale
+            | Target::NeuralRenderingPasses
+            | Target::NeuralRenderingStyle
+            | Target::NeuralRenderingStrength
+            | Target::NeuralRenderingDetail
+            | Target::NeuralRenderingLocalTone
+            | Target::NeuralRenderingSkinDetail
+            | Target::NeuralRenderingAutoMask
+            | Target::NeuralRenderingPreset
             | Target::FrameGeneration
             | Target::FrameGenerator
             | Target::TextureDetail
@@ -185,6 +232,7 @@ impl Target {
             | Target::HdrPaperWhite
             | Target::CrowdDensity
             | Target::TrafficDensity
+            | Target::ColorFilter
             | Target::PanelScale
             | Target::RainFix
             | Target::PerfAlerts
@@ -315,6 +363,51 @@ pub const TITLE_SIZES: [(u32, u32); 5] = [
 /// Whether the title lists `(width, height)` itself ([`TITLE_SIZES`]).
 pub fn title_lists(width: u32, height: u32) -> bool {
     TITLE_SIZES.contains(&(width, height))
+}
+
+/// Display families used to group output presets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aspect {
+    R16_9,
+    R16_10,
+    R21_9,
+    R32_9,
+    R3_2,
+    R4_3,
+}
+
+impl Aspect {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::R16_9 => "16:9",
+            Self::R16_10 => "16:10",
+            Self::R21_9 => "21:9",
+            Self::R32_9 => "32:9",
+            Self::R3_2 => "3:2",
+            Self::R4_3 => "4:3",
+        }
+    }
+}
+
+/// Match within a factor of 1.03 in either direction. The bands do not
+/// overlap, including the common 64:27 through 12:5 ultrawide formats.
+pub fn aspect_group(w: u32, h: u32) -> Option<Aspect> {
+    if w == 0 || h == 0 {
+        return None;
+    }
+    [
+        (Aspect::R16_9, 16, 9),
+        (Aspect::R16_10, 16, 10),
+        (Aspect::R21_9, 21, 9),
+        (Aspect::R32_9, 32, 9),
+        (Aspect::R3_2, 3, 2),
+        (Aspect::R4_3, 4, 3),
+    ]
+    .into_iter()
+    .find_map(|(group, x, y)| {
+        let (a, b) = (u64::from(w) * y, u64::from(h) * x);
+        (a.max(b) * 100 <= a.min(b) * 103).then_some(group)
+    })
 }
 
 /// The largest the title's UI plane (its second set of back buffers) gets
@@ -533,6 +626,14 @@ const HDR_LEVELS: &[Choice] = numbers![
 /// Nits for the interface's white on an HDR10 output (BT.2408 puts it at 203).
 const HDR_PAPER_WHITES: &[Choice] = numbers![80, 100, 120, 150, 180, 203, 250, 300, 400, 500];
 
+const COLOR_FILTER_REDUCTION: &[Choice] = &[
+    c("0%", 0.0),
+    c("25%", 25.0),
+    c("50%", 50.0),
+    c("75%", 75.0),
+    c("100%", 100.0),
+];
+
 const fn field(at: usize, kind: Kind) -> Target {
     Target::Field { at, kind }
 }
@@ -569,21 +670,34 @@ pub const SETTINGS: &[Setting] = &[
         // becomes a listed one there, while the frame resets take the
         // setting as it is). rdev_init makes the window and the back
         // buffers at the config's size, once; nothing makes the back
-        // buffers again for a changed size. For unlisted sizes (16:10
-        // and 3440x1440), `apps/larp` starts `larp-ultrawide`'s any-resolution
+        // buffers again for a changed size. For unlisted sizes,
+        // `apps/larp` starts `larp-ultrawide`'s any-resolution
         // patches for them, which put the size in the list and give the
         // camera, the UI and the render pools its aspect.
         target: Target::OutputSize { width_at: 0x654, height_at: 0x658 },
         choices: &[
+            c("5120x2160", size(5120, 2160)),
+            c("5120x1440", size(5120, 1440)),
             c("3840x2400", size(3840, 2400)),
             c("3840x2160", size(3840, 2160)),
+            c("3840x1600", size(3840, 1600)),
+            c("3840x1080", size(3840, 1080)),
             c("3440x1440", size(3440, 1440)),
+            c("2880x1920", size(2880, 1920)),
+            c("2880x1800", size(2880, 1800)),
             c("2560x1600", size(2560, 1600)),
             c("2560x1440", size(2560, 1440)),
+            c("2560x1080", size(2560, 1080)),
+            c("2160x1440", size(2160, 1440)),
             c("1920x1200", size(1920, 1200)),
             c("1920x1080", size(1920, 1080)),
             c("1680x1050", size(1680, 1050)),
             c("1664x936", size(1664, 936)),
+            c("1600x1200", size(1600, 1200)),
+            c("1600x900", size(1600, 900)),
+            c("1440x1080", size(1440, 1080)),
+            c("1440x900", size(1440, 900)),
+            c("1280x960", size(1280, 960)),
             c("1280x800", size(1280, 800)),
             c("1280x720", size(1280, 720)),
         ],
@@ -676,9 +790,19 @@ pub const SETTINGS: &[Setting] = &[
         // target interval and the game timer's least step from it at
         // every apply.
         target: field(0x660, Kind::U32),
-        choices: &[c("20", 20.0), c("30", 30.0), c("40", 40.0), c("60", 60.0)],
+        choices: &[c("20", 20.0), c("30", 30.0), c("40", 40.0), c("60", 60.0), c("120", 120.0)],
         when: When::Now,
         env: Some("LARP_FRAME_RATE"),
+    },
+    Setting {
+        key: "frame_pacing",
+        page: Page::Picture,
+        label: "Smooth frame pacing",
+        about: "Keeps frames evenly spaced when the game runs below the frame rate limit. May add a little input delay.",
+        target: Target::FramePacing,
+        choices: SWITCH,
+        when: When::Now,
+        env: Some("LARP_FRAME_PACING"),
     },
     Setting {
         key: "upscaler",
@@ -711,7 +835,7 @@ pub const SETTINGS: &[Setting] = &[
         key: "upscaler_sharpening",
         page: Page::Picture,
         label: "Upscaler sharpening",
-        about: "Sharpening strength for the upscaled picture (off to 1.0): runs AMD RCAS or CAS under DLSS, FSR's own RCAS under FSR, none with the title's own upscaler.",
+        about: "Sharpening strength for the upscaled picture (off to 1.0): RCAS or NIS with DLSS and FSR, CAS with DLSS only.",
         target: Target::Sharpening,
         choices: &[
             c("off", 0.0),
@@ -732,10 +856,10 @@ pub const SETTINGS: &[Setting] = &[
     Setting {
         key: "upscaler_sharpener",
         page: Page::Picture,
-        label: "DLSS sharpener",
-        about: "Sharpening filter used with DLSS: AMD RCAS (anti-ringing + denoise, default) or AMD CAS (contrast-adaptive micro-contrast). Switches live.",
+        label: "Sharpening filter",
+        about: "RCAS (default) or NIS with DLSS and FSR. CAS requires DLSS. Switches live.",
         target: Target::Sharpener,
-        choices: &[c("rcas", 0.0), c("cas", 1.0)],
+        choices: &[c("rcas", 0.0), c("cas", 1.0), c("nis", 2.0)],
         when: When::Now,
         env: Some("LARP_SHARPENER"),
     },
@@ -979,6 +1103,86 @@ pub const SETTINGS: &[Setting] = &[
         env: None,
     },
     Setting {
+        key: "neural_rendering_passes",
+        page: Page::Picture,
+        label: "Neural Rendering passes",
+        about: "Extra passes cost GPU time and VRAM. Cards with 8 GB or low available memory run at 1x even when you choose 2x or 3x.",
+        target: Target::NeuralRenderingPasses,
+        choices: &[c("1x", 1.0), c("2x", 2.0), c("3x", 3.0)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_style",
+        page: Page::Picture,
+        label: "Neural Rendering style",
+        about: "Natural keeps the game's exposure and colours. Standard and cinematic add stronger contrast and shadow darkening.",
+        target: Target::NeuralRenderingStyle,
+        choices: &[c("natural", 1.0), c("standard", 0.0), c("cinematic", 2.0)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_strength",
+        page: Page::Picture,
+        label: "Neural Rendering strength",
+        about: "Blends the neural picture with the game's own picture in linear light. Lower values keep more of the original lighting.",
+        target: Target::NeuralRenderingStrength,
+        choices: &[c("100%", 1.0), c("80%", 0.8), c("60%", 0.6), c("40%", 0.4), c("20%", 0.2)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_detail",
+        page: Page::Picture,
+        label: "Neural Rendering detail",
+        about: "Fine surface detail and micro-contrast added by DLSS 5. Lower values reduce sharpening without lowering resolution.",
+        target: Target::NeuralRenderingDetail,
+        choices: &[c("100%", 1.0), c("75%", 0.75), c("50%", 0.5), c("25%", 0.25), c("0%", 0.0)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_local_tone",
+        page: Page::Picture,
+        label: "Neural Rendering local tone",
+        about: "Local contrast and tone mapping strength applied by DLSS 5 (default 0%). Updates live without recreating the model.",
+        target: Target::NeuralRenderingLocalTone,
+        choices: &[c("0%", 0.0), c("25%", 0.25), c("50%", 0.5), c("75%", 0.75), c("100%", 1.0)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_skin_detail",
+        page: Page::Picture,
+        label: "Neural Rendering skin detail",
+        about: "Detail strength on character skin: Auto follows the model default, or set 0% to 100% live without recreating the model.",
+        target: Target::NeuralRenderingSkinDetail,
+        choices: &[c("auto", -1.0), c("0%", 0.0), c("25%", 0.25), c("50%", 0.5), c("75%", 0.75), c("100%", 1.0)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_auto_mask",
+        page: Page::Picture,
+        label: "Neural Rendering auto mask",
+        about: "Lets DLSS 5 automatically mask characters and foreground elements (default on). Updates live.",
+        target: Target::NeuralRenderingAutoMask,
+        choices: SWITCH,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "neural_rendering_preset",
+        page: Page::Picture,
+        label: "Neural Rendering preset",
+        about: "Model variant: Auto lets the driver choose, A is the main model, and B is the lighter, faster model.",
+        target: Target::NeuralRenderingPreset,
+        choices: &[c("auto", 0.0), c("A", 1.0), c("B", 2.0)],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
         key: "frame_generation",
         page: Page::Picture,
         label: "Frame generation",
@@ -1073,6 +1277,16 @@ pub const SETTINGS: &[Setting] = &[
         ],
         when: When::Now,
         env: None,
+    },
+    Setting {
+        key: "color_filter",
+        page: Page::Picture,
+        label: "Colour filter",
+        about: "Reduces the yellow cast in the picture. 0% leaves it unchanged; 100% gives the strongest correction.",
+        target: Target::ColorFilter,
+        choices: COLOR_FILTER_REDUCTION,
+        when: When::Now,
+        env: Some("LARP_COLOR_FILTER"),
     },
     Setting {
         key: "vignette",
@@ -1416,9 +1630,43 @@ mod tests {
     }
 
     #[test]
+    fn frame_rate_offers_120_as_a_u32_cap_with_matching_text() {
+        let def = SETTINGS.iter().find(|s| s.key == "frame_rate").unwrap();
+        assert_eq!(def.target, Target::Field { at: 0x660, kind: Kind::U32 });
+        assert_eq!(def.env, Some("LARP_FRAME_RATE"));
+        let caps: Vec<_> = def.choices.iter().map(|c| (c.text, c.value)).collect();
+        assert_eq!(caps, [("20", 20.0), ("30", 30.0), ("40", 40.0), ("60", 60.0), ("120", 120.0)]);
+        for c in def.choices {
+            assert_eq!(c.text.parse::<f64>().unwrap(), c.value);
+            assert_eq!(c.value.fract(), 0.0);
+        }
+    }
+
+    #[test]
+    fn aspect_groups_include_common_display_variants() {
+        for (w, h, label) in [
+            (1366, 768, "16:9"),
+            (2880, 1800, "16:10"),
+            (2560, 1080, "21:9"),
+            (3440, 1440, "21:9"),
+            (3840, 1600, "21:9"),
+            (5120, 2160, "21:9"),
+            (5120, 1440, "32:9"),
+            (2160, 1440, "3:2"),
+            (1440, 1080, "4:3"),
+        ] {
+            assert_eq!(aspect_group(w, h).map(Aspect::as_str), Some(label));
+        }
+        for (w, h) in [(0, 0), (100, 0), (1920, 1920), (1920, 1080 * 2)] {
+            assert_eq!(aspect_group(w, h), None);
+        }
+    }
+
+    #[test]
     fn resolution_offers_listed_and_patched_sizes_in_descending_order() {
         let def = SETTINGS.iter().find(|s| s.key == "resolution").unwrap();
         let sizes: Vec<(u32, u32)> = def.choices.iter().map(|c| size_of(c.value)).collect();
+        assert_eq!(sizes.len(), 24);
         assert!(sizes.windows(2).all(|pair| pair[0] > pair[1]));
         for (w, h) in TITLE_SIZES {
             assert!(sizes.contains(&(w, h)), "{w}x{h}");
@@ -1430,7 +1678,7 @@ mod tests {
             assert_eq!(output_choice(&c.text.to_uppercase()), Some((w, h)));
             // Only offer unlisted sizes covered by the hosted patches.
             if !title_lists(w, h) {
-                assert!(w * 10 == h * 16 || (w, h) == (3440, 1440), "{w}x{h}");
+                assert!(aspect_group(w, h).is_some(), "{w}x{h}");
                 assert!((640..=7680).contains(&w) && (360..=4320).contains(&h));
             }
         }
@@ -1484,6 +1732,26 @@ mod tests {
     }
 
     #[test]
+    fn neural_rendering_controls_are_live_picture_settings_with_no_environment_lock() {
+        for (key, default) in [
+            ("neural_rendering_passes", "1x"),
+            ("neural_rendering_style", "natural"),
+            ("neural_rendering_strength", "100%"),
+            ("neural_rendering_detail", "100%"),
+            ("neural_rendering_local_tone", "0%"),
+            ("neural_rendering_skin_detail", "auto"),
+            ("neural_rendering_auto_mask", "on"),
+            ("neural_rendering_preset", "auto"),
+        ] {
+            let def = SETTINGS.iter().find(|s| s.key == key).unwrap();
+            assert_eq!((def.page, def.when, def.env), (Page::Picture, When::Now, None), "{key}");
+            assert_eq!(def.target.layer_default(), Some(default), "{key}");
+            assert!(def.choices.iter().any(|c| c.text == default), "{key}");
+            assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only(), "{key}");
+        }
+    }
+
+    #[test]
     fn rain_fix_is_a_live_override_with_an_editable_default() {
         let def = SETTINGS.iter().find(|s| s.key == "rain_fix").unwrap();
         assert_eq!(def.page, Page::Picture);
@@ -1492,6 +1760,17 @@ mod tests {
         assert_eq!(def.choices, SWITCH);
         assert_eq!(def.env, None, "the launcher must not lock the F10 switch");
         assert_eq!(def.target.layer_default(), Some("launcher"));
+        assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only());
+        assert!(def.label.len() < 32 && lines(def.about, 74) <= 2);
+    }
+
+    #[test]
+    fn frame_pacing_is_a_live_switch_that_defaults_to_on() {
+        let def = SETTINGS.iter().find(|s| s.key == "frame_pacing").unwrap();
+        assert_eq!((def.page, def.target, def.when), (Page::Picture, Target::FramePacing, When::Now));
+        assert_eq!(def.choices, SWITCH);
+        assert_eq!(def.env, Some("LARP_FRAME_PACING"));
+        assert_eq!(def.target.layer_default(), Some("on"));
         assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only());
         assert!(def.label.len() < 32 && lines(def.about, 74) <= 2);
     }
@@ -1512,6 +1791,19 @@ mod tests {
             assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only(), "{key}");
             assert!(def.label.len() < 32 && lines(def.about, 74) <= 2, "{key}");
         }
+    }
+
+    #[test]
+    fn color_filter_is_a_live_opt_in_picture_setting() {
+        let def = SETTINGS.iter().find(|s| s.key == "color_filter").unwrap();
+        assert_eq!(def.page, Page::Picture);
+        assert_eq!(def.target, Target::ColorFilter);
+        assert_eq!(def.when, When::Now);
+        assert_eq!(def.target.layer_default(), Some("0%"));
+        assert_eq!(def.choices, COLOR_FILTER_REDUCTION);
+        assert_eq!(def.env, Some("LARP_COLOR_FILTER"));
+        assert!(!def.target.in_block() && !def.at_launch() && !def.ini_only());
+        assert!(def.label.len() < 32 && lines(def.about, 74) <= 2);
     }
 
     #[test]

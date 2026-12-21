@@ -12,7 +12,7 @@ import { state } from '../state'
 import { esc } from '../ui'
 import { views } from '../views'
 import { refineFailureNotice } from './logs'
-import { renderPresetRow } from '../graphics-presets'
+import { renderPresetCards } from '../graphics-presets'
 import { importSaveSource, refreshSaveSources } from './saves'
 import { saveDate, slotCount } from './saves/confirm'
 import './first-run.css'
@@ -103,7 +103,7 @@ function setupBlocked(action: string): boolean {
   if (!state.firstRunPending || state.updateInstalling || state.setupBusy || finishing) return true
   if (action === 'finish' || action === 'skip') return false
   if ((action === 'gameDir' || action === 'larpExe') && state.pathStates[action].detail === 'Checking…') return true
-  return isBusyProcess() || state.runtimeBusy || (action === 'prepare' && state.modsBusy)
+  return isBusyProcess() || state.runtimeBusy || (action === 'prepare' && (state.modsBusy || !!state.runtimeAuto?.active))
 }
 
 // Starting a process or opening a picker can lock the controls without remounting Play.
@@ -172,14 +172,14 @@ function pathIssue(key: 'dataDir' | 'cacheDir'): string {
   if (check.state === 'ok' || check.detail === 'Checking…') return ''
   const description = key === 'dataDir' ? t('Data directory: {0}', backendText(check.detail)) : t('Cache directory: {0}', backendText(check.detail))
   return `<div class="setup-extra-issue">${errorLine(description)}
-    <button type="button" class="link-btn" data-jump-settings="folders" data-focus-path="${key}">${tx('Fix in Settings')}</button>
+    <button type="button" class="link-btn" data-jump-settings="launcher" data-focus-path="${key}">${tx('Fix in Settings')}</button>
   </div>`
 }
 
 function lookStep(): string {
   const title = t('Pick your look')
   if (!state.ready) return step(3, 'later', title, `<small>${tx('One choice sets everything. You can change it any time.')}</small>`)
-  const preset = renderPresetRow()
+  const preset = renderPresetCards()
   const suggested = preset.suggested && !preset.current
     ? `<button type="button" class="btn sm primary" id="setup-suggested" data-action="graphics-preset" data-profile="${esc(preset.suggested.id)}">${tx('Use {0}', t(preset.suggested.label))}</button>` : ''
   const hint = preset.suggested && !preset.current
@@ -291,7 +291,8 @@ function pcNote(): string {
 }
 
 export function renderFirstRunSetup(): string {
-  return `<section class="onboarding-card guided-setup" aria-label="${tx('Set up Moonshine')}">
+  return `<section class="onboarding-card guided-setup" aria-labelledby="setup-title">
+    <div class="page-head"><div><h1 id="setup-title">${tx('Set up Moonshine')}</h1><p>${esc(firstRunSubtitle())}</p></div></div>
     <ol class="setup-steps">
       ${pathStep('gameDir', true)}
       ${pathStep('larpExe', state.pathStates.gameDir.state === 'ok')}
