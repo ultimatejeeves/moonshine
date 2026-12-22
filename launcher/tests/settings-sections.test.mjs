@@ -199,7 +199,8 @@ test('both curve controls select Linear for missing and explicit linear values',
 
 test('percentage sliders round-trip runtime choices and respect custom defaults', () => {
   assert.deepEqual([...percentageKeys].sort(), [
-    'color_filter', 'crowd_density', 'draw_scale', 'left_stick_sensitivity', 'panel_scale', 'right_stick_sensitivity', 'traffic_density',
+    'color_filter', 'crowd_density', 'draw_scale', 'head_camera_foot', 'head_camera_vehicle', 'left_stick_sensitivity', 'panel_scale',
+    'right_stick_sensitivity', 'traffic_density',
   ])
   for (const key of percentageKeys) {
     const name = title.split('key: "' + key + '"')[1].match(/choices: (\w+)/)[1]

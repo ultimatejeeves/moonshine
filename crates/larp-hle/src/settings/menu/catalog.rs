@@ -382,6 +382,19 @@ options! {
         "first_person_fov" => row("First-person field of view",
             "How wide the view is, measured horizontally at 16:9. Zoom still works.")
             .slider().when(|v| v("first_person") > 0.0),
+        "head_camera" => row("Head camera",
+            "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. \
+             Mouse and stick look stay 1:1.")
+            .when(|v| v("first_person") > 0.0),
+        "head_camera_foot" => row("Head camera on foot",
+            "How strongly the view moves on foot. 0% leaves it as the game has it.")
+            .slider().when(|v| v("first_person") > 0.0 && v("head_camera") > 0.0),
+        "head_camera_vehicle" => row("Head camera in vehicles",
+            "How strongly braking, corners and bumps move your head in vehicles.")
+            .slider().when(|v| v("first_person") > 0.0 && v("head_camera") > 0.0),
+        "head_camera_fov" => row("Speed field of view",
+            "A little wider at a sprint or at speed, a little tighter while aiming.")
+            .when(|v| v("first_person") > 0.0 && v("head_camera") > 0.0),
     }
     OVERLAYS("Overlays") {
         "panel_scale" => row("Performance overlay size",

@@ -297,8 +297,11 @@ function getFieldDimState(key: string): { disabled: boolean; offHint?: string } 
   if (state.config.launch.dsInput === 'sdl' && ['dsTriggers', 'dsTriggerStrength', 'dsLightbar'].includes(key)) {
     return { disabled: true, offHint: t('SDL mode disables adaptive triggers and light bar. USB haptics still work.') }
   }
-  if (key === 'first_person_fov' && settingValue('first_person') !== 'on') {
+  if ((key === 'first_person_fov' || key.startsWith('head_camera')) && settingValue('first_person') !== 'on') {
     return { disabled: true, offHint: t('Turn on {0} first.', t('First-person view')) }
+  }
+  if (key.startsWith('head_camera_') && settingValue('head_camera') === 'off') {
+    return { disabled: true, offHint: t('Turn on {0} first.', t('Head camera')) }
   }
   const up = settingValue('upscaler')
   const fg = settingValue('frame_generation')

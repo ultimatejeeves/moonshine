@@ -359,6 +359,7 @@ fn env(s: &Setting) -> Option<(String, f64)> {
         // `perf_alerts` is settings.ini only, like `frame_warp`: no
         // launch variable, nothing in the shader cache's key.
         Target::FirstPersonFov
+        | Target::HeadCamera(_)
         | Target::NeuralRendering
         | Target::NeuralRenderingScale
         | Target::NeuralRenderingPasses
@@ -446,6 +447,7 @@ fn ours(def: &Setting, value: Option<f64>) {
         Target::TextureDetail => larp_gpu::cardmem::ask_texture_drop(value.unwrap_or(0.0) as u32),
         Target::FirstPerson => crate::firstperson::set(value == Some(1.0)),
         Target::FirstPersonFov => FIRST_PERSON_FOV.store(value.unwrap_or(0.0) as u8, Ordering::Relaxed),
+        Target::HeadCamera(knob) => crate::headcam::set(knob, value),
         // Read once, at the first translation; the aim vignette by `apps/larp` through
         // [`screen_effect_kept`].
         Target::ScreenEffect(effect) => {
@@ -568,6 +570,7 @@ fn ours_status(def: &Setting) -> String {
         }
         Target::FirstPerson
         | Target::FirstPersonFov
+        | Target::HeadCamera(_)
         | Target::FramePacing
         | Target::ScreenEffect(_)
         | Target::DrawScale
@@ -1006,6 +1009,7 @@ unsafe fn get(block: *const u8, target: Target) -> Option<f64> {
             | Target::TextureDetail
             | Target::FirstPerson
             | Target::FirstPersonFov
+            | Target::HeadCamera(_)
             | Target::ScreenEffect(_)
             | Target::DisplayMode
             | Target::Hdr
@@ -1065,6 +1069,7 @@ unsafe fn put(block: *mut u8, target: Target, v: f64) {
             | Target::TextureDetail
             | Target::FirstPerson
             | Target::FirstPersonFov
+            | Target::HeadCamera(_)
             | Target::ScreenEffect(_)
             | Target::DisplayMode
             | Target::Hdr

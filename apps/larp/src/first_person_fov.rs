@@ -154,10 +154,9 @@ fn apply(lens: &mut f32, native: f32, horizontal: f32) {
 }
 
 unsafe extern "C" fn before_publish(regs: *mut Regs) {
-    let Some(horizontal) = larp_hle::settings::first_person_fov() else {
-        return;
-    };
-    if !larp_hle::firstperson::on() {
+    let horizontal = larp_hle::settings::first_person_fov();
+    let head = larp_hle::headcam::enabled();
+    if (horizontal.is_none() && !head) || !larp_hle::firstperson::on() {
         return;
     }
     let base = BASE.load(Ordering::Acquire);
@@ -171,7 +170,10 @@ unsafe extern "C" fn before_publish(regs: *mut Regs) {
         return;
     }
     // SAFETY: checked publisher call, during the camera update.
-    if let Some(native) = unsafe { gameplay_lens(base) } {
+    let Some(native) = (unsafe { gameplay_lens(base) }) else {
+        return;
+    };
+    if let Some(horizontal) = horizontal {
         // SAFETY: RCX points at the caller's aligned, private stack frame.
         // Only this field changes. The title publishes it at 0xf5202a.
         let lens = unsafe { &mut *((regs.rcx as usize + FOV) as *mut f32) };
@@ -187,6 +189,60 @@ unsafe extern "C" fn before_publish(regs: *mut Regs) {
             }
         }
     }
+    if head {
+        // SAFETY: as above: the caller's private frame, after the lens.
+        unsafe { head_camera(regs.rcx as usize) };
+    }
+}
+
+/// The frame's rows (right, forward, up; the fourth float of each kept),
+/// its place and its depth-of-field and motion-blur fields, as the
+/// title's frame copy (title+0x53af8b0) reads them.
+const ROWS: usize = 0x00;
+const POSITION: usize = 0x30;
+const DOF_PLANES: usize = 0x60;
+const DOF_STRENGTH: usize = 0x70;
+const MOTION_BLUR: usize = 0xa0;
+const FLAGS: usize = 0xa4;
+
+/// The head camera (`larp_hle::headcam`) on the frame at `frame`.
+///
+/// # Safety
+/// `frame` is the caller's private camera frame, about to be published,
+/// on the camera thread.
+unsafe fn head_camera(frame: usize) {
+    let row = |i: usize| -> [f32; 3] {
+        // SAFETY: the caller's frame, 16-byte rows.
+        let r = unsafe { ((frame + ROWS + 16 * i) as *const [f32; 4]).read() };
+        [r[0], r[1], r[2]]
+    };
+    // SAFETY: the caller's frame, as above.
+    let (position, fov, probe) = unsafe {
+        let p = ((frame + POSITION) as *const [f32; 4]).read();
+        let probe = larp_hle::headcam::Probe {
+            dof_planes: ((frame + DOF_PLANES) as *const [f32; 4]).read(),
+            dof_strength: ((frame + DOF_STRENGTH) as *const f32).read(),
+            motion_blur: ((frame + MOTION_BLUR) as *const f32).read(),
+            flags: ((frame + FLAGS) as *const u16).read_unaligned(),
+        };
+        ([p[0], p[1], p[2]], ((frame + FOV) as *const f32).read(), probe)
+    };
+    let before = larp_hle::headcam::Frame { right: row(0), forward: row(1), up: row(2), position, fov };
+    let mut after = before;
+    larp_hle::headcam::shape(&mut after, probe);
+    if after == before {
+        return;
+    }
+    let write = |at: usize, v: [f32; 3]| {
+        // SAFETY: the caller's frame; the fourth float is left as it is.
+        unsafe { ((frame + at) as *mut [f32; 3]).write(v) };
+    };
+    write(ROWS, after.right);
+    write(ROWS + 16, after.forward);
+    write(ROWS + 32, after.up);
+    write(POSITION, after.position);
+    // SAFETY: as above.
+    unsafe { ((frame + FOV) as *mut f32).write(after.fov) };
 }
 
 fn supported(hash: &str) -> bool {
@@ -214,7 +270,7 @@ pub(super) unsafe fn install(hash: &str, base: usize) {
         if unsafe { std::slice::from_raw_parts((base + rva) as *const u8, expected.len()) }
             != expected
         {
-            tracing::warn!("first-person FOV disabled: unexpected code at title+{rva:#x}");
+            tracing::warn!("first-person FOV and head camera disabled: unexpected code at title+{rva:#x}");
             return;
         }
     }
@@ -224,9 +280,9 @@ pub(super) unsafe fn install(hash: &str, base: usize) {
     match unsafe { callhook::redirect_call(base + PUBLISH_CALL, base + PUBLISH, before_publish) } {
         Ok(()) => {
             BASE.store(base, Ordering::Release);
-            tracing::debug!("first-person FOV: camera handoff at title+{PUBLISH_CALL:#x}");
+            tracing::info!("first-person FOV and head camera: camera handoff at title+{PUBLISH_CALL:#x}");
         }
-        Err(e) => tracing::warn!("first-person FOV disabled: {e}"),
+        Err(e) => tracing::warn!("first-person FOV and head camera disabled: {e}"),
     }
 }
 

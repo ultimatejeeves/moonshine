@@ -33,7 +33,7 @@ export const groups: Partial<Record<SettingsTab, Group[]>> = {
   ],
   game: [
     ['General', ['gameLanguage', 'skipIntro', 'tube']],
-    ['Camera', ['first_person', 'first_person_fov']],
+    ['Camera', ['first_person', 'first_person_fov', 'head_camera', 'head_camera_foot', 'head_camera_vehicle', 'head_camera_fov']],
     ['Fixes', ['weatherFix', 'rainFix', 'rain_fix']],
     ['Owned content', ['ultimateEdition', 'viceCityPack']],
   ],

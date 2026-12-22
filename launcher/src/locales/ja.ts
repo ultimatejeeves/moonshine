@@ -2127,5 +2127,13 @@ export default {
   "Invert": "反転",
   "Invert_x": "X 軸を反転",
   "Invert_y": "Y 軸を反転",
-  "Zero": "ゼロ"
+  "Zero": "ゼロ",
+  "Head camera": "ヘッドカメラ",
+  "Head camera on foot": "徒歩時のヘッドカメラ",
+  "Head camera in vehicles": "車両でのヘッドカメラ",
+  "Speed field of view": "速度連動の視野",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "一人称視点に頭の重みを与えます：着地、傾き、落ち着いた揺れ、車内のGフォース。視点操作は1:1のままです。",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "徒歩時にヘッドカメラが動く強さ。0%でゲーム本来の視点のままになります。",
+  "How strongly braking, corners and bumps move your head in vehicles.": "車両でブレーキ、コーナー、段差が頭を動かす強さ。",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "ダッシュ時や高速時は少し広く、エイム中は少し狭くなります。",
 } satisfies Record<string, string>

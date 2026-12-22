@@ -93,6 +93,8 @@ pub enum Target {
     FirstPerson,
     /// Horizontal field of view in whole degrees at 16:9. Default leaves the camera alone.
     FirstPersonFov,
+    /// The head camera of the first-person view (`larp_hle::headcam`).
+    HeadCamera(HeadCamera),
     /// One of the title's screen effects ([`ScreenEffect`]): 0 left out, 1 kept (the
     /// title's own look).
     ScreenEffect(ScreenEffect),
@@ -147,6 +149,19 @@ pub enum Stick {
     Right,
 }
 
+/// One of the head camera's options ([`Target::HeadCamera`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeadCamera {
+    /// 0 off, 1 on.
+    Enabled,
+    /// How strongly it moves on foot, 0 to 2.
+    Foot,
+    /// How strongly it moves in vehicles, 0 to 2.
+    Vehicle,
+    /// The lens wider at speed and tighter aiming: 0 off, 1 on.
+    SpeedFov,
+}
+
 impl Target {
     /// The text of what the layer does with one of its own options left
     /// at default. Title fields and profile-dependent options have no
@@ -178,6 +193,8 @@ impl Target {
             Target::TextureDetail => Some("full"),
             Target::FirstPerson => Some("off"),
             Target::FirstPersonFov => Some("game"),
+            Target::HeadCamera(HeadCamera::Enabled | HeadCamera::SpeedFov) => Some("on"),
+            Target::HeadCamera(HeadCamera::Foot | HeadCamera::Vehicle) => Some("100%"),
             Target::ScreenEffect(_) => Some("on"),
             Target::DisplayMode => Some("borderless"),
             Target::Hdr => Some("off"),
@@ -226,6 +243,7 @@ impl Target {
             | Target::TextureDetail
             | Target::FirstPerson
             | Target::FirstPersonFov
+            | Target::HeadCamera(_)
             | Target::ScreenEffect(_)
             | Target::DisplayMode
             | Target::Hdr
@@ -594,6 +612,19 @@ const STICK_SCALES: &[Choice] = &[
     c("200%", 2.0),
 ];
 const STICK_CURVES: &[Choice] = &[c("linear", 0.0), c("quadratic", 1.0)];
+
+/// `head_camera_foot` and `head_camera_vehicle`.
+const HEAD_CAMERA_SCALES: &[Choice] = &[
+    c("0%", 0.0),
+    c("25%", 0.25),
+    c("50%", 0.50),
+    c("75%", 0.75),
+    c("100%", 1.0),
+    c("125%", 1.25),
+    c("150%", 1.50),
+    c("175%", 1.75),
+    c("200%", 2.0),
+];
 
 const DENSITY_SCALE: &[Choice] = &[
     c("0%", 0.0),
@@ -1275,6 +1306,46 @@ pub const SETTINGS: &[Setting] = &[
             100, 101, 102, 103, 104, 105, 106, 107, 108, 109,
             110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120,
         ],
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "head_camera",
+        page: Page::Picture,
+        label: "Head camera",
+        about: "First person: weight on landings, leans, a steadier head bob, G-forces in cars. Look stays 1:1.",
+        target: Target::HeadCamera(HeadCamera::Enabled),
+        choices: SWITCH,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "head_camera_foot",
+        page: Page::Picture,
+        label: "Head camera on foot",
+        about: "How strongly the head camera moves on foot. 0% leaves the view as the game has it.",
+        target: Target::HeadCamera(HeadCamera::Foot),
+        choices: HEAD_CAMERA_SCALES,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "head_camera_vehicle",
+        page: Page::Picture,
+        label: "Head camera in vehicles",
+        about: "How strongly braking, corners and bumps move your head in vehicles.",
+        target: Target::HeadCamera(HeadCamera::Vehicle),
+        choices: HEAD_CAMERA_SCALES,
+        when: When::Now,
+        env: None,
+    },
+    Setting {
+        key: "head_camera_fov",
+        page: Page::Picture,
+        label: "Speed field of view",
+        about: "First person: a little wider at a sprint or at speed, a little tighter while aiming.",
+        target: Target::HeadCamera(HeadCamera::SpeedFov),
+        choices: SWITCH,
         when: When::Now,
         env: None,
     },

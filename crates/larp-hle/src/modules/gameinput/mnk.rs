@@ -2869,6 +2869,7 @@ pub(super) fn sample(keys: &[KeyState], taps: &mut Taps) -> Option<Sample> {
     let actual_seat = if in_world { crate::vehicle::seat() } else { Seat::None };
     let context = crate::native_actions::right_stick_context(|| actual_seat);
     let aiming = b.axes[0].iter().copied().any(&held);
+    crate::headcam::note_mouse_aim(aiming && in_world);
     let camera_locked = in_world && !unlocked && !radial_wheel
         && (context == StickContext::Minigame
             || (actual_seat == Seat::None && !aiming && !true_cinematic

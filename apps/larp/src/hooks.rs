@@ -3012,8 +3012,13 @@ extern "C" fn first_person_selecting() {
     // as the title calls it.
     let state = unsafe { std::mem::transmute::<usize, extern "C" fn() -> usize>(FIRST_PERSON_STATE.load(Ordering::Acquire)) }();
     if state != 0 {
+        if let Some((c, _)) = CAMERA_CYCLE_TABLE.get() {
+            // SAFETY: the live object's camera fields, on the camera thread.
+            unsafe { larp_hle::firstperson::leave_asked((state + c.zoom_at) as *mut u32, (state + c.extra_at) as *mut u8) };
+        }
         // SAFETY: the live object whose view mode the title's own test reads.
         unsafe { larp_hle::firstperson::selecting((state + FIRST_PERSON_MODE_AT.load(Ordering::Acquire)) as *mut u32) };
+        larp_hle::camera_menu::note_state(state);
     }
 }
 
@@ -3082,8 +3087,110 @@ pub fn first_person(blake3_hex: &str, base: usize) {
             tracing::debug!("hook: the camera selector at title+{:#x} (first-person view, F7 or the menu)", f.rva);
             // SAFETY: same idle, hash-identified image as the selector above.
             unsafe { crate::first_person_fov::install(blake3_hex, base) };
+            if let Some(c) = p.cycle {
+                camera_cycle_install(&c, base);
+            }
         }
         Err(e) => tracing::warn!("hook: the camera selector at title+{:#x} not placed: {e}; the first-person option does nothing", f.rva),
+    }
+}
+
+/// The title's camera cycle as it was, and the table of the build
+/// (`larp_game::hooks::CameraCycle`), for [`camera_cycle`].
+static CAMERA_CYCLE: AtomicUsize = AtomicUsize::new(0);
+static CAMERA_CYCLE_TABLE: std::sync::OnceLock<(larp_game::hooks::CameraCycle, usize)> = std::sync::OnceLock::new();
+
+/// Whether the camera button's step goes on (`true`) or back: the fired
+/// action's direction, on when the action is not the one with one (the
+/// title's own reading, in its next-camera choice).
+fn camera_cycle_forward(c: &larp_game::hooks::CameraCycle, base: usize) -> bool {
+    // SAFETY: a pointer-sized global of the title's image.
+    let list = unsafe { ((base + c.actions) as *const usize).read() };
+    if list == 0 {
+        return true;
+    }
+    // SAFETY: the title's lookup with its own list, called on the camera thread inside the
+    // camera update as the title's next-camera choice calls it (it takes the list's lock).
+    let find = unsafe { std::mem::transmute::<usize, extern "C" fn(usize, u32) -> usize>(base + c.find_action) };
+    let fired = find(list, c.cycle_action);
+    // SAFETY: a fired action the title's list holds.
+    fired == 0 || unsafe { ((fired + c.direction_at) as *const u8).read() } != 0
+}
+
+/// In place of the title's camera cycle at its one call in the camera
+/// update (`this` the view-state object): the first-person view as the
+/// fourth camera (`larp_hle::firstperson::cycled`).
+extern "C" fn camera_cycle(this: usize) {
+    let original = CAMERA_CYCLE.load(Ordering::Acquire);
+    // SAFETY: the title's cycle, with the argument it is called with.
+    let title = || unsafe { std::mem::transmute::<usize, extern "C" fn(usize)>(original)(this) };
+    let Some((c, base)) = CAMERA_CYCLE_TABLE.get() else { return title() };
+    // The gate opened for our first-person view only: in a view mode of the title's own (a
+    // scene's first person) the button does nothing, as without the hook.
+    // SAFETY: the view-state object's mode, a u32 the update has just read.
+    let mode = unsafe { ((this + FIRST_PERSON_MODE_AT.load(Ordering::Acquire)) as *const u32).read_unaligned() };
+    if mode != 0 && !larp_hle::firstperson::on() {
+        return;
+    }
+    let forward = camera_cycle_forward(c, *base);
+    // SAFETY: the view-state object the update runs for, on its thread.
+    unsafe { larp_hle::firstperson::cycled((this + c.zoom_at) as *mut u32, (this + c.extra_at) as *mut u8, forward, title) }
+}
+
+/// The title's "is first person" test as it was, for [`is_first_person`].
+static IS_FIRST_PERSON: AtomicUsize = AtomicUsize::new(0);
+
+/// In place of the "is first person" native's call of the title's test, on
+/// the script's thread: the title's answer, but no while the quick menu is
+/// held open in our first-person view (`larp_hle::camera_menu::first_person_asked`).
+extern "C" fn is_first_person() -> bool {
+    // SAFETY: the title's test, which takes no arguments, called where the native calls it.
+    let title = unsafe { std::mem::transmute::<usize, extern "C" fn() -> bool>(IS_FIRST_PERSON.load(Ordering::Acquire)) }();
+    larp_hle::camera_menu::first_person_asked(title)
+}
+
+/// Aims the camera update's call of the cycle at [`camera_cycle`] and opens
+/// the view mode's gate ahead of it, so that the camera button also runs in
+/// the first-person view. Call before the title runs.
+fn camera_cycle_install(c: &larp_game::hooks::CameraCycle, base: usize) {
+    if !larp_hle::firstperson::fourth_camera() {
+        tracing::info!("hook: the camera button steps the title's cameras only (LARP_FOURTH_CAMERA=0)");
+        return;
+    }
+    let call = base + c.call.rva;
+    let Ok(old) = <[u8; 5]>::try_from(c.call.old) else { return };
+    let disp = i32::from_le_bytes([old[1], old[2], old[3], old[4]]);
+    CAMERA_CYCLE.store((call as i64 + 5 + i64::from(disp)) as usize, Ordering::Release);
+    let _ = CAMERA_CYCLE_TABLE.set((*c, base));
+    // SAFETY: an idle, hash-identified image; both writes check the bytes first, and the gate
+    // is only opened once the call is ours (the title's cycle never runs in first person).
+    let placed = unsafe { larp_loader::call_site(call, &old, camera_cycle as *const () as usize) }
+        .and_then(|()| unsafe { larp_loader::patch(base + c.gate.rva, c.gate.old, c.gate.new) });
+    match placed {
+        Ok(()) => {
+            tracing::info!(
+                "hook: the camera button's round has the first-person view after the last camera (title+{:#x})",
+                c.call.rva
+            );
+            let fields = larp_hle::camera_menu::Fields {
+                zoom_at: c.zoom_at,
+                alt_flag_at: c.alt_flag_at,
+                alt_zoom_at: c.alt_zoom_at,
+                second_flags_at: c.second_flags_at,
+            };
+            larp_hle::camera_menu::install(base + c.is_camera.rva, c.is_camera.entry, fields);
+            let site = base + c.is_first_person_call.rva;
+            if let Ok(old) = <[u8; 5]>::try_from(c.is_first_person_call.old) {
+                let disp = i32::from_le_bytes([old[1], old[2], old[3], old[4]]);
+                IS_FIRST_PERSON.store((site as i64 + 5 + i64::from(disp)) as usize, Ordering::Release);
+                // SAFETY: the same idle, hash-identified image; the call's bytes are checked first.
+                match unsafe { larp_loader::call_site(site, &old, is_first_person as *const () as usize) } {
+                    Ok(()) => tracing::info!("hook: the quick menu, held open in the first-person view, shows the camera row (title+{:#x})", c.is_first_person_call.rva),
+                    Err(e) => tracing::warn!("hook: \"is first person\" not redirected ({e}); the menu's camera row has no numbers in the first-person view"),
+                }
+            }
+        }
+        Err(e) => tracing::warn!("hook: the camera button's fourth camera not placed: {e}"),
     }
 }
 

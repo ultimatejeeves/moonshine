@@ -545,6 +545,10 @@ export const postfxFields: string[] = [
   'heat_haze',
   'first_person',
   'first_person_fov',
+  'head_camera',
+  'head_camera_foot',
+  'head_camera_vehicle',
+  'head_camera_fov',
 ]
 
 /** World detail & population: lower to cut CPU load in the city (applied live). */
@@ -633,6 +637,10 @@ export const friendlyDescriptions: Record<string, string> = {
   perf_alerts: 'Auto warns when memory or shader compilation slows the game. Always shows what limits FPS. Shift+F1 dismisses a warning.',
   first_person: 'First-person camera on foot and in vehicles. Press F7 to toggle.',
   first_person_fov: 'Wider or narrower camera view in first person.',
+  head_camera: "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.",
+  head_camera_foot: 'How strongly the head camera moves on foot. 0% leaves the view as the game has it.',
+  head_camera_vehicle: 'How strongly braking, corners and bumps move your head in vehicles.',
+  head_camera_fov: 'A little wider at a sprint or at speed, a little tighter while aiming.',
   rain_fix: 'Overrides Rain Fix live in game (Auto follows launcher).',
   display_mode: 'Press Alt+Enter to switch between windowed and borderless.',
   hdr: 'Turn on HDR in your display settings first.',
@@ -1058,6 +1066,7 @@ export function renderDimensions(profile: string, resolution: string, mode: stri
 // Use the backend's discrete choices. Population steps are intentionally uneven.
 export const percentageKeys = new Set([
   'draw_scale', 'crowd_density', 'traffic_density', 'panel_scale', 'left_stick_sensitivity', 'right_stick_sensitivity', 'color_filter',
+  'head_camera_foot', 'head_camera_vehicle',
 ])
 
 export function percentageSlider(choices: string[], value: string, fallback = '100%') {

@@ -466,6 +466,19 @@ fn tube_input(mut pad: PadState) -> PadState {
     pad
 }
 
+/// The quick menu's camera button in our first-person view
+/// (`crate::firstperson::quick_menu_pad`), of the pad as the title would
+/// get it: an X press taken there is not the title's until it is let go.
+/// The head camera (`crate::headcam`) reads the aim trigger and the look
+/// stick here too.
+fn quick_menu(mut pad: PadState) -> PadState {
+    crate::headcam::note_pad(pad.left_trigger, pad.right_x, pad.right_y);
+    if crate::firstperson::quick_menu_pad(pad.buttons & DOWN != 0, pad.buttons & X != 0) {
+        pad.buttons &= !X;
+    }
+    pad
+}
+
 // Adapted from readmet3xt-lab/Beer-by-Foxhound 58ac30e (GPL-3.0-or-later).
 // Require both buttons on one routed pad. Report the held action just like
 // F10 so the menu owns the rising edge and the hold after closing.
@@ -2303,7 +2316,7 @@ impl State {
         };
         menumouse::on_keys(&keys, previous, crate::mouselook::ui_mode);
         let typed = self.taps.poll(typed, retain_taps, now);
-        self.update(devices, PAD, Some(Value::Pad(tube_input(with_keys(pad, &typed)))), now, &mut events);
+        self.update(devices, PAD, Some(Value::Pad(quick_menu(tube_input(with_keys(pad, &typed))))), now, &mut events);
         self.update(devices, KEYBOARD, Some(Value::Keys(keys)), now, &mut events);
         events
     }

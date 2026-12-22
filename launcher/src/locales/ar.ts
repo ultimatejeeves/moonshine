@@ -1972,4 +1972,12 @@ export default {
   "Report saved.": "تم حفظ التقرير.",
   "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "جهّز المظللات قبل قياس الأداء: وإلا فسيقيس VIrage تجميع المظللات لا اللعبة.",
   "Wait for shader preparation to finish.": "انتظر حتى ينتهي تجهيز المظللات.",
+  "Head camera": "كاميرا الرأس",
+  "Head camera on foot": "كاميرا الرأس سيرًا على الأقدام",
+  "Head camera in vehicles": "كاميرا الرأس في المركبات",
+  "Speed field of view": "مجال الرؤية حسب السرعة",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "تمنح منظور الشخص الأول ثقل الرأس: الهبوط والميل واهتزاز أهدأ وقوى التسارع في السيارات. تبقى حركة النظر 1:1.",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "مدى قوة حركة كاميرا الرأس سيرًا على الأقدام. 0% يترك العرض كما في اللعبة.",
+  "How strongly braking, corners and bumps move your head in vehicles.": "مدى قوة تحريك الكبح والمنعطفات والمطبات لرأسك في المركبات.",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "أوسع قليلًا عند العدو أو السرعة العالية، وأضيق قليلًا أثناء التصويب.",
 } satisfies Record<string, string>

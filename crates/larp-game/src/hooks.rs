@@ -2078,6 +2078,26 @@ const HOOKS: &[Hooks] = &[Hooks {
         select: Function { rva: 0x83_17A0, entry: &[0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53], rip_relative: &[] },
         view_state: 0x507_3C20,
         view_mode_at: 0x98,
+        cycle: Some(CameraCycle {
+            // call +0x1E2: the cycle (title+0x42245C0), `this` in rcx.
+            call: Load { rva: 0x422_43D9, old: &[0xE8, 0xE2, 0x01, 0, 0], new: &[] },
+            // jne +0Fh after `cmp dword [rsi+98h], 0`: the cycle is skipped in first person.
+            gate: Load { rva: 0x422_43D4, old: &[0x75, 0x0F], new: &[0x90, 0x90] },
+            zoom_at: 0xAC,
+            extra_at: 0xD9,
+            actions: 0xA9B_3E18,
+            find_action: 0xBC_2450,
+            cycle_action: 0xBD4A_4D8D,
+            direction_at: 0x9A0,
+            // push rsi; sub rsp, 20h; then `cmp ecx, 2; ja` (no for n above 2).
+            is_camera: Function { rva: 0x3CE_1190, entry: &[0x56, 0x48, 0x83, 0xEC, 0x20], rip_relative: &[] },
+            // call +0xCE4D in the native's handler (title+0x3CD4350): "is first person"
+            // (title+0x3CE11C0, view mode 2 or the flag at +0xD4), its only call.
+            is_first_person_call: Load { rva: 0x3CD_436E, old: &[0xE8, 0x4D, 0xCE, 0, 0], new: &[] },
+            alt_flag_at: 0xD0,
+            alt_zoom_at: 0xB4,
+            second_flags_at: [0xE0, 0xD9],
+        }),
     }),
     // ja +326h becomes nops (fast mouse turns keep full motion vectors).
     turn_limit: Some(Load { rva: 0x87_52D4, old: &[0x0F, 0x87, 0x26, 0x03, 0, 0], new: &[0x90; 6] }),
@@ -2269,6 +2289,57 @@ pub struct FirstPerson {
     /// that holds the view mode, a u32 at `view_mode_at` in it.
     pub view_state: usize,
     pub view_mode_at: usize,
+    /// The first-person view as the fourth camera of the title's own
+    /// camera button (`larp_hle::firstperson::cycled`).
+    pub cycle: Option<CameraCycle>,
+}
+
+/// The title's camera button (X in the quick menu, D-pad down held) steps
+/// the third-person camera of the view-state object (`FirstPerson::
+/// view_state`): its per-frame update (vtable slot 5, title+0x42240E0)
+/// calls the cycle (title+0x42245C0, `this` in rcx) when the button's
+/// action fires and the view mode is 0. The cycle moves the camera index
+/// at `zoom_at` (0, 1, 2: CAMERA 1, 2, 3) to the next one the context
+/// allows, wrapping; index 3, kept with the flag at `extra_at`, is a
+/// fourth third-person camera some contexts have. The call is redirected
+/// so the first-person view comes after the last camera, and the view
+/// mode's gate ahead of it is opened. The title does not fire the button's
+/// action in first person at all (seen in play, 2026-12-21): the way back
+/// out is taken from the pad (`larp_hle::firstperson::quick_menu_pad`).
+#[derive(Debug, Clone, Copy)]
+pub struct CameraCycle {
+    /// The update's `call` of the cycle (`new` unused: the call is aimed
+    /// at our routine).
+    pub call: Load,
+    /// The `jne` past the call when the view mode is not 0, made nops.
+    pub gate: Load,
+    /// Offsets in the view-state object of the camera index (u32) and of
+    /// the fourth third-person camera's flag (u8).
+    pub zoom_at: usize,
+    pub extra_at: usize,
+    /// The title's action list (a pointer at this offset in the image),
+    /// its lookup by action hash (title+0xBC2450: list, hash -> the fired
+    /// action or null), the camera button's action, and the byte in a
+    /// fired action that gives the step's direction (0: back, else on).
+    pub actions: usize,
+    pub find_action: usize,
+    pub cycle_action: u32,
+    pub direction_at: usize,
+    /// The scripts' "is the camera n" (n in ecx, 0 to 2; its native's only
+    /// use): the quick menu asks it for its camera row, which is brought up
+    /// to date right before (`larp_hle::camera_menu`).
+    pub is_camera: Function,
+    /// The scripts' "is first person" native's call of its test (`new`
+    /// unused: the call is aimed at our routine). In our first-person view
+    /// the quick menu, held open, is told no, or it shows its camera row
+    /// without numbers (`larp_hle::camera_menu::first_person_asked`).
+    pub is_first_person_call: Load,
+    /// The camera the scripts see (title+0x50A0BF0): the index at
+    /// `zoom_at`, unless the flag (u8) at `alt_flag_at` is set (then the
+    /// u32 at `alt_zoom_at`) or a flag at `second_flags_at` is (then 1).
+    pub alt_flag_at: usize,
+    pub alt_zoom_at: usize,
+    pub second_flags_at: [usize; 2],
 }
 
 /// Dynamic weather progression and seasonal schedule fixes (`apps/larp`

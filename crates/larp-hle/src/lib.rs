@@ -11,7 +11,9 @@
 //! Resolution order for every import: an implementation in [`modules`],
 //! then the host if [`HostPolicy`] allows that DLL, then `Missing`.
 
+pub mod camera_menu;
 pub mod firstperson;
+pub mod headcam;
 mod host;
 mod hotkeys;
 pub mod modules;

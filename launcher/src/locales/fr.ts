@@ -2201,4 +2201,12 @@ export default {
   "Report saved.": "Rapport enregistré.",
   "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Préparez les shaders avant le benchmark : sinon VIrage mesure la compilation des shaders, pas le jeu.",
   "Wait for shader preparation to finish.": "Attendez la fin de la préparation des shaders.",
+  "Head camera": "Caméra de tête",
+  "Head camera on foot": "Caméra de tête à pied",
+  "Head camera in vehicles": "Caméra de tête en véhicule",
+  "Speed field of view": "Champ de vision selon la vitesse",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "Donne à la vue à la première personne le poids d'une tête : atterrissages, inclinaisons, balancement plus stable, forces G en voiture. La visée reste 1:1.",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "Intensité des mouvements de la caméra de tête à pied. 0 % laisse la vue comme dans le jeu.",
+  "How strongly braking, corners and bumps move your head in vehicles.": "Intensité avec laquelle freinages, virages et bosses bougent votre tête en véhicule.",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "Un peu plus large en sprint ou à grande vitesse, un peu plus serré en visant.",
 } satisfies Record<string, string>

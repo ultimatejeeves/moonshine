@@ -239,6 +239,16 @@ export const settingCopy: Record<string, SettingCopy> = {
     description: 'Plays on foot and in vehicles from first person. F7 switches views in game.',
   },
   first_person_fov: { label: 'First-person field of view' },
+  head_camera: {
+    label: 'Head camera',
+    description: 'Gives first person a head\'s weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.',
+  },
+  head_camera_foot: { label: 'Head camera on foot' },
+  head_camera_vehicle: { label: 'Head camera in vehicles' },
+  head_camera_fov: {
+    label: 'Speed field of view',
+    description: 'A little wider at a sprint or at speed, a little tighter while aiming.',
+  },
   weatherFix: {
     label: 'Dynamic weather fix',
     description: 'Turn on if the weather stops changing.',

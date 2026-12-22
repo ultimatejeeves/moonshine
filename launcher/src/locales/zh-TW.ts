@@ -2201,4 +2201,12 @@ export default {
   "Report saved.": "報告已儲存。",
   "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "請先準備著色器再進行基準測試，否則 VIrage 量測的是著色器編譯，而不是遊戲。",
   "Wait for shader preparation to finish.": "請等待著色器準備完成。",
+  "Head camera": "頭部攝影機",
+  "Head camera on foot": "步行時的頭部攝影機",
+  "Head camera in vehicles": "載具中的頭部攝影機",
+  "Speed field of view": "隨速度變化的視野",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "讓第一人稱擁有頭部的重量感：落地、傾斜、更平穩的晃動、車內 G 力。視角操作維持 1:1。",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "步行時頭部攝影機的運動強度。0% 維持遊戲原有視角。",
+  "How strongly braking, corners and bumps move your head in vehicles.": "在載具中煞車、轉彎和顛簸帶動頭部的強度。",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "衝刺或高速時稍寬，瞄準時稍窄。",
 } satisfies Record<string, string>

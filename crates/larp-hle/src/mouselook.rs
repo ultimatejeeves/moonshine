@@ -856,6 +856,7 @@ fn raw_input(lparam: isize) {
     if mouse.usFlags & MOUSE_MOVE_ABSOLUTE as u16 == 0 {
         if mouse.lLastX != 0 || mouse.lLastY != 0 {
             crate::vehicle::note_mouse_motion();
+            crate::headcam::note_look();
         }
         // Require at least 4 raw counts in a single packet so nudging the desk
         // does not switch live prompts back to keyboard/mouse.

@@ -1972,4 +1972,12 @@ export default {
   "Report saved.": "Rapor kaydedildi.",
   "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Kıyaslamadan önce gölgelendiricileri hazırlayın: aksi halde VIrage oyunu değil, gölgelendirici derlemesini ölçer.",
   "Wait for shader preparation to finish.": "Gölgelendirici hazırlığının bitmesini bekleyin.",
+  "Head camera": "Kafa kamerası",
+  "Head camera on foot": "Yürürken kafa kamerası",
+  "Head camera in vehicles": "Araçlarda kafa kamerası",
+  "Speed field of view": "Hıza bağlı görüş alanı",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "Birinci şahsa bir kafanın ağırlığını verir: inişler, yatmalar, daha sakin sallanma, araçta G kuvvetleri. Bakış 1:1 kalır.",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "Kafa kamerasının yürürken ne kadar hareket edeceği. %0 görüntüyü oyundaki gibi bırakır.",
+  "How strongly braking, corners and bumps move your head in vehicles.": "Araçlarda fren, viraj ve tümseklerin başınızı ne kadar hareket ettireceği.",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "Koşarken veya yüksek hızda biraz daha geniş, nişan alırken biraz daha dar.",
 } satisfies Record<string, string>

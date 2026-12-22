@@ -2214,4 +2214,12 @@ export default {
   "Report saved.": "Отчёт сохранён.",
   "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "Подготовьте шейдеры перед тестом: иначе VIrage измерит компиляцию шейдеров, а не игру.",
   "Wait for shader preparation to finish.": "Дождитесь окончания подготовки шейдеров.",
+  "Head camera": "Камера головы",
+  "Head camera on foot": "Камера головы пешком",
+  "Head camera in vehicles": "Камера головы в транспорте",
+  "Speed field of view": "Поле зрения от скорости",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "Придаёт виду от первого лица вес головы: приземления, наклоны, более ровное покачивание, перегрузки в машине. Обзор остаётся 1:1.",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "Насколько сильно движется камера головы пешком. 0% оставляет вид как в игре.",
+  "How strongly braking, corners and bumps move your head in vehicles.": "Насколько сильно торможение, повороты и неровности двигают голову в транспорте.",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "Чуть шире при спринте или на скорости, чуть уже при прицеливании.",
 } satisfies Record<string, string>

@@ -2176,4 +2176,12 @@ export default {
   "Report saved.": "보고서를 저장했습니다.",
   "Prepare shaders before benchmarking: otherwise VIrage measures shader compilation, not the game.": "벤치마크 전에 셰이더를 준비하세요. 그렇지 않으면 VIrage가 게임이 아니라 셰이더 컴파일을 측정합니다.",
   "Wait for shader preparation to finish.": "셰이더 준비가 끝날 때까지 기다리세요.",
+  "Head camera": "헤드 카메라",
+  "Head camera on foot": "도보 시 헤드 카메라",
+  "Head camera in vehicles": "차량 내 헤드 카메라",
+  "Speed field of view": "속도 연동 시야",
+  "Gives first person a head's weight: landings, leans, a steadier bob, G-forces in cars. Look stays 1:1.": "1인칭 시점에 머리의 무게감을 줍니다: 착지, 기울임, 더 안정된 흔들림, 차량의 G-포스. 시점 조작은 1:1 그대로입니다.",
+  "How strongly the head camera moves on foot. 0% leaves the view as the game has it.": "도보 시 헤드 카메라가 움직이는 정도입니다. 0%는 게임 기본 시점 그대로 둡니다.",
+  "How strongly braking, corners and bumps move your head in vehicles.": "차량에서 제동, 코너, 요철이 머리를 움직이는 정도입니다.",
+  "A little wider at a sprint or at speed, a little tighter while aiming.": "전력 질주나 고속에서는 조금 넓게, 조준 중에는 조금 좁게.",
 } satisfies Record<string, string>
